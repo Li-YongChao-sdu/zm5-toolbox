@@ -173,8 +173,8 @@ def _target(mid, loot):
 def run(mid, times, progress, loot, base_seconds, boss_seconds, round_seconds, pickup_supplies=True):
     if mid not in STAGES:
         raise ValueError("无效主线关卡: %s" % mid)
-    if not 1 <= times <= 20:
-        raise ValueError("每批次数须为 1–20")
+    if not 1 <= times <= 200:
+        raise ValueError("每批次数须为 1–200")
     if progress not in ("increase", "keep") or loot not in ("small", "boss", "hidden", "currency", "spiritPet"):
         raise ValueError("无效模式")
     if min(base_seconds, boss_seconds, round_seconds) < 0:

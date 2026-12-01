@@ -16,7 +16,7 @@ class EliteStonePage:
             self.page.pack(fill='x', padx=4, pady=6)
         ttk.Label(self.page, text='每日4个万能强化石', font=('', 13, 'bold')).pack(anchor='w', pady=6)
         ttk.Label(self.page, text='批量执行时先完成所选精英关卡，再按服务器今日已获取数量补齐4个。与精英关卡共用每关每日2次免费次数，已用次数不会重复计算；手动执行也会重新读取状态。', wraplength=850).pack(anchor='w', pady=6)
-        ttk.Label(self.page, text='所有场景掉落均不拾取，只通关后免费翻牌。保留强化石；结算和翻牌新增的非强化石可售道具自动卖出，旧库存保留。背包满或出售失败时停止。', wraplength=850).pack(anchor='w', pady=6)
+        ttk.Label(self.page, text='所有场景掉落均不拾取，只通关后免费翻牌。只保留万能强化石；结算和翻牌新增的其他可售道具自动卖出，旧库存保留。背包满或出售失败时停止。', wraplength=850).pack(anchor='w', pady=6)
         row = ttk.Frame(self.page)
         row.pack(anchor='w', pady=8)
         ttk.Label(row, text='每场等待（秒）：').pack(side='left')

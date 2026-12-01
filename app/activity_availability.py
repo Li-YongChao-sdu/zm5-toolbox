@@ -158,3 +158,14 @@ def require_open(key, now=None):
     reason = disabled_reason(key, now)
     if reason:
         raise RuntimeError(reason + '；未执行该活动')
+
+
+def activity_note(key, fallback='', states=None):
+    """展示备注与执行开关共用配置快照，不保存活动日期常量。"""
+    if key not in MANAGED_ACTIVITY_KEYS:
+        return fallback
+    row = (states if states is not None else availability_snapshot())[key]
+    if row['reason']:
+        return row['reason']
+    deadline = row['end'].replace('T', ' ')[:19]
+    return (fallback + '｜' if fallback else '') + '截止 ' + deadline + '（北京时间）'

@@ -1,4 +1,4 @@
-from activity_availability import disabled_reason
+from activity_availability import disabled_reason, activity_note
 
 
 
@@ -719,7 +719,7 @@ TASKS = [
 
 
 
-    ("遗迹寻宝",         "RUN_RELIC_TREASURE",False, False, "目前暂未开放"),
+    ("遗迹每日任务领奖", "RUN_RELIC_TREASURE",False, False, "四项日常完成后领取任务奖励；不自动进入寻宝或消耗残页"),
 
 
 
@@ -1708,6 +1708,7 @@ class DailyGUI:
 
 
 
+                note = activity_note(key, note)
                 cb = ttk.Checkbutton(checks, text=f"{name}  ({note})", variable=var)
 
 
@@ -4259,13 +4260,19 @@ class DailyGUI:
 
         self.cmb_halo_mode.bind("<<ComboboxSelected>>", lambda _e: self._sync_halo_mode())
 
+        ttk.Label(halo_row, text="单人连续次数:").pack(side=tk.LEFT, padx=(12, 2))
+        self.var_halo_solo_times = tk.StringVar(value="1")
+        self.spin_halo_solo_times = ttk.Spinbox(halo_row, from_=1, to=5, width=3,
+                                                textvariable=self.var_halo_solo_times, state="readonly")
+        self.spin_halo_solo_times.pack(side=tk.LEFT)
+
 
 
         ttk.Label(halo_frame,
 
 
 
-                  text="每天恢复1次，最多存5次。单人档只操作当前账号；三人档会登录三个账号同房正常开局；模式2只由主账号（第一个）领奖，副账号不领、保留次数。连续次数=一次连续打几局，0次数成员跟队但不领奖，全员不足才停。",
+                  text="每天恢复1次，最多存5次。单人档只操作当前账号，按“单人连续次数”连打，实际以剩余奖励次数为准；三人档会登录三个账号同房正常开局；模式2只由主账号（第一个）领奖，副账号不领、保留次数。连续次数=一次连续打几局，0次数成员跟队但不领奖，全员不足才停。",
 
 
 
@@ -4727,7 +4734,7 @@ class DailyGUI:
 
 
 
-        ttk.Spinbox(farm_row, from_=1, to=20, textvariable=self.var_farm_times,
+        ttk.Spinbox(farm_row, from_=1, to=200, textvariable=self.var_farm_times,
 
 
 
@@ -4735,7 +4742,7 @@ class DailyGUI:
 
 
 
-        ttk.Label(farm_row, text="每批最多20次", foreground="gray").pack(side=tk.LEFT, padx=8)
+        ttk.Label(farm_row, text="每批最多200次", foreground="gray").pack(side=tk.LEFT, padx=8)
 
 
 
@@ -5007,6 +5014,10 @@ class DailyGUI:
 
 
 
+        from relic_explore_ui import RelicExplorePage
+        self.relic_explore_page = RelicExplorePage(self, self.limited_activity_notebook)
+        self.feature_buttons.extend(self.relic_explore_page.buttons)
+
         from rebirth_trial_ui import RebirthTrialPage
 
         self.rebirth_trial_page = RebirthTrialPage(self, parent=pages['活动副本'])
@@ -5272,6 +5283,7 @@ class DailyGUI:
             name, _, default, paid, note = catalog[key]
             if key in XIE_ROLE_SWITCHES:
                 note = '本轮开放·免费1次'
+            note = activity_note(key, note, activity_states)
             button = ttk.Checkbutton(self.activity_task_checks, text=f'{name}  ({note})', variable=self.var_checks[key])
             button.grid(row=index // 2, column=index % 2, sticky=tk.W, padx=10, pady=4)
             if paid:
@@ -8219,6 +8231,13 @@ class DailyGUI:
 
         lines.append('HALO_TEAM_MODE = "' + _halo_team + '"')
 
+        try:
+            _halo_solo_times = max(1, min(5, int(self.var_halo_solo_times.get())))
+        except (ValueError, tk.TclError):
+            _halo_solo_times = 1
+
+        lines.append('HALO_SOLO_TIMES = ' + str(_halo_solo_times))
+
 
 
         try:
@@ -9119,6 +9138,8 @@ class DailyGUI:
             btn.state(['!disabled'] if three else ['disabled'])
         if hasattr(self, 'spin_halo_times'):
             self.spin_halo_times.configure(state='readonly' if three else 'disabled')
+        if hasattr(self, 'spin_halo_solo_times'):
+            self.spin_halo_solo_times.configure(state='disabled' if three else 'readonly')
         self.btn_halo_team.configure(state=tk.NORMAL if three else tk.DISABLED)
 
 
@@ -9269,11 +9290,11 @@ class DailyGUI:
 
 
 
-            if not 1 <= times <= 20 or min(delays) < 0:
+            if not 1 <= times <= 200 or min(delays) < 0:
 
 
 
-                raise ValueError("次数须为1–20，等待时间不能为负数")
+                raise ValueError("次数须为1–200，等待时间不能为负数")
 
 
 
@@ -10845,6 +10866,11 @@ class DailyGUI:
                     elif line.startswith('__WISH_POOL_STATE__'):
                         try:self.wish_pool_panel.render(json.loads(line[len('__WISH_POOL_STATE__'):]))
                         except Exception as exc:self._append_log('[许愿池] 状态显示失败：'+str(exc))
+                    elif line.startswith('__RELIC_EXPLORE_STATE__'):
+                        try:
+                            self.relic_explore_page.render(json.loads(line[len('__RELIC_EXPLORE_STATE__'):]))
+                        except Exception as exc:
+                            self._append_log('[遗迹寻宝] 地图刷新失败：'+str(exc))
                     elif line.startswith('__REBIRTH_STATE__'):
 
                         try:

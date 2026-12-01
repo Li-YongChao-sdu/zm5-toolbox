@@ -25,8 +25,8 @@ def select_stage(info, grades):
     return None
 
 
-def is_stone(pid, props):
-    return str(pid) == STONE or int(props.get(str(pid), {}).get('propType') or 0) == 1005
+def is_stone(pid):
+    return str(pid) == STONE
 
 
 def run(flow, slot, *, wait_seconds=25, max_rounds=160, report_dir=None, log=print):
@@ -85,7 +85,7 @@ def run(flow, slot, *, wait_seconds=25, max_rounds=160, report_dir=None, log=pri
             for kind, capacity in state(info, user)['capacity']['bag'].items():
                 if capacity['max'] is None or capacity['used'] >= capacity['max']:
                     raise RuntimeError('%s背包已满，请先腾出至少1格' % kind)
-            log('[万能强化石] 精英%s；今日%s/4；只保留强化石' % (mid, pre['today']))
+            log('[万能强化石] 精英%s；今日%s/4；只保留万能强化石' % (mid, pre['today']))
             base = {str(k): quantity(info, 'bag', k) for k in props}
             gained = Counter()
             def collect(reply):
@@ -123,7 +123,7 @@ def run(flow, slot, *, wait_seconds=25, max_rounds=160, report_dir=None, log=pri
             report['rounds'].append(row)
             save()
             for pid, n in gained.items():
-                if is_stone(pid, props) or n <= 0:
+                if is_stone(pid) or n <= 0:
                     continue
                 if quantity(info, 'bag', pid) - base.get(pid, 0) < n:
                     raise RuntimeError('待售奖励增量不足，停止避免出售旧库存')
@@ -135,6 +135,9 @@ def run(flow, slot, *, wait_seconds=25, max_rounds=160, report_dir=None, log=pri
                 sale.update(phase='returned', result=result)
                 save()
                 if not result['verified'] or any(user.get(k) != before['wallet'][k] for k in ('ticket', 'yuanbao')):
+                    if result.get('needs_password') and not password:
+                        log('[万能强化石] 未填写二级密码，%s×%d 保留在背包，继续翻牌' % (pid, n))
+                        continue
                     raise RuntimeError('奖励出售核对失败；需要二级密码时请填写后再执行')
             log('[万能强化石] 本场翻牌结束，今日%s→%s；万能强化石背包%s→%s' %
                 (pre['today'], post['today'], pre['bag'], post['bag']))

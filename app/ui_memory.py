@@ -14,6 +14,9 @@ EXCLUDED={'var_login_user','var_login_pwd','var_login_cookie','var_remember','va
           'var_pet_arena_mode','var_pet_arena_target_uid','var_pet_arena_target_r_number','var_pet_arena_target_rounds',
           'var_pet_arena_top_n','var_pet_arena_target_input','var_pet_arena_target_rid','var_pet_arena_battle_wait',
           'var_pet_arena_round_wait'}
+# 导出/导入额外保留无需指定对手的显式策略；最高/最低/指定/借用等仍不写入配置。
+ARENA_MODE_KEYS=('var_arena_mode','var_pet_arena_mode')
+ARENA_RANDOM_MODES=('fixed','refresh')
 
 def read_settings(path):
     path=Path(path)
@@ -139,6 +142,11 @@ class SettingsMemory:
             try:value=var.get()
             except tk.TclError:continue
             if valid_value(value,self.defaults[key],self.choices.get(key)):values[key]=value
+        for key in ARENA_MODE_KEYS:
+            var=getattr(self.app,key,None)
+            try:value=var.get()
+            except (AttributeError,tk.TclError):continue
+            if value in ARENA_RANDOM_MODES:values[key]=value
         return {'version':VERSION,'enabled':True,'values':values,
                 'tab':self.notebook.tab(self.notebook.select(),'text')}
 
@@ -161,12 +169,19 @@ class SettingsMemory:
             data=read_settings(path)
             if not isinstance(data.get('values'),dict):raise ValueError('该文件没有可导入的设置')
             invalid=[key for key,value in data['values'].items() if key in self.variables and not valid_value(value,self.defaults[key],self.choices.get(key))]
+            invalid+=[key for key,value in data['values'].items() if key in ARENA_MODE_KEYS and value not in ARENA_RANDOM_MODES]
             if invalid:raise ValueError('配置包含无效参数：'+', '.join(invalid[:5]))
             if not messagebox.askyesno('导入配置','将使用文件中的设置覆盖当前配置。账号和存档保持当前选择，付费确认框将清空，不会自动执行任务。是否继续？',parent=self.root):return
             self.loading=True
             try:
                 # Reset absent fields to defaults so separate profiles do not leak settings.
                 self.restore(self.defaults);self.restore(data['values']);self.select_tab(data.get('tab'))
+                # 竞技场/斗宠只恢复显式随机策略，其余模式回默认，避免带出指定对手。
+                for key in ARENA_MODE_KEYS:
+                    var=getattr(self.app,key,None)
+                    if isinstance(var,tk.Variable):
+                        value=data['values'].get(key)
+                        var.set(value if value in ARENA_RANDOM_MODES else 'fixed')
                 guards=list(getattr(self.app,'var_paid_confirm',[]))
                 guards.extend(getattr(self.app,'ui_confirmation_vars',[]))
                 for obj,name in [(getattr(self.app,'worldcup_page',None),'visibility_flags'),(getattr(self.app,'old_activity_page',None),'flags')]:

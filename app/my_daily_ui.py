@@ -10,7 +10,7 @@ TOP_TASKS=('RUN_FLUSHOU',)
 SECOND_TASKS=('RUN_GROWTH_BUFF','RUN_WEEKEND_BUFF')   # 固定第2、3位：成长buff、周末在线第1档buff
 BOTTOM_TASKS=('RUN_CELEBRATION','RUN_WEEKEND_ONLINE','RUN_WHITE_DRAGON',
               'RUN_CELEBRATION_ONLINE','RUN_PERMANENT_FASHION','RUN_FASHION_ONLINE',
-              'RUN_LIVENESS')  # 在线时长类置底（15/20分钟），活跃奖励最后领取；与执行队列一致
+              'RUN_RELIC_TREASURE', 'RUN_LIVENESS')  # 遗迹在其他任务后，活跃领奖仍最后；在线时长类置底（15/20分钟），活跃奖励最后领取；与执行队列一致
 PINNED_TASKS=frozenset(TOP_TASKS+BOTTOM_TASKS+SECOND_TASKS)
 # 新手任务分组只保留这三项，其余细分开关不在“管理我的日常”里展示
 NEWBIE_KEEP=frozenset(('RUN_PERMANENT_FASHION','RUN_WHITE_DRAGON','RUN_GROWTH_BUFF'))
@@ -233,5 +233,7 @@ class MyDailyWindow:
             from my_daily_strategy import summary
             strategy=summary(self.app,key,self.modules)
             if strategy and not disabled_reason(key):note='策略：'+strategy
+            from activity_availability import activity_note
+            note=activity_note(key,note)
             var.set(note)
         self.window.after(250,self.tick)

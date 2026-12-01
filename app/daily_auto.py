@@ -145,6 +145,7 @@ CARD_CAVE_TIMES = 5        # 本次最多挑战1–5次；仅使用每日剩余�
 RUN_HALO = True
 HALO_TARGET_SCORE = 3000  # 十绝阵奖励档位：1000 或 3000
 HALO_TEAM_MODE = 'single'  # single=单人；three=三人3000分（日常单账号跳过，用“三人组队开打”）
+HALO_SOLO_TIMES = 1  # 单人连打局数，实际以剩余奖励次数为准
 # 十绝阵奖励次数每天恢复1次，最多存5次；执行时以服务器返回的剩余次数为准。
 DEMON_TOWER_TARGET_LAYER = 0  # 0=最高已解锁层段；1=1-5、2=11-15、...、16=151-155
 DEMON_TOWER_RUNS = 1  # 镇妖塔连续执行轮数；每轮消耗1次挑战次数，剩余不足即停
@@ -277,7 +278,7 @@ RUN_TURKEY_BOUNTY = False
 RUN_MAGIC_RABBIT = False  # 主线追加魔玉兔，每日活动次数上限2
 RUN_MAGIC_CRYSTAL = False  # 魔法水晶球：手动领取至每日11个
 PICKUP_SUPPLIES = False  # 全局逐件拾取：默认不领取萝卜/蟠桃/蓝瓶/蓝壶
-RUN_RELIC_TREASURE = False # 遗迹寻宝: 目前暂未开放
+RUN_RELIC_TREASURE = False # 遗迹寻宝：开放期读取最新Activity配置，默认不勾选
 RUN_STOVE = True          # 聚灵池/炼丹炉: 免费炼制
 WANXIANG_MODE = 'manual'
 PET_PVE_MODE = 'manual'
@@ -2524,9 +2525,17 @@ def run_halo(flow, info):
     if did is None:
         print("[十绝阵] 未取到 dungeonId:", g.get("error") or g); return
     did = int(did)
-    print("[十绝阵] 当前关卡 %s, 选择 %s 分档, 奖励剩余 %s 次"
-          % (did, HALO_TARGET_SCORE, (info.get("halo") or {}).get("haloRewardCnt", 0)))
-    if run_halo_solo(flow, info, did, RECORD_INDEX, HALO_TARGET_SCORE):
+    try:
+        times = max(1, min(5, int(HALO_SOLO_TIMES)))
+    except (TypeError, ValueError):
+        times = 1
+    for index in range(times):
+        remain = int((info.get("halo") or {}).get("haloRewardCnt") or 0)
+        print("[十绝阵] 第%s/%s局；当前关卡 %s，%s 分档，奖励剩余 %s 次"
+              % (index + 1, times, did, HALO_TARGET_SCORE, remain))
+        if not run_halo_solo(flow, info, did, RECORD_INDEX, HALO_TARGET_SCORE):
+            print("[十绝阵] 第%s局未完成，停止连打" % (index + 1))
+            break
         time.sleep(SLEEP)
 
 
@@ -2869,20 +2878,9 @@ def run_cloud_ladder(flow, info):
 
 def run_relic_treasure(flow):
     if _activity_disabled_reason('RUN_RELIC_TREASURE'):
-        print('[遗迹寻宝] ' + _activity_disabled_reason('RUN_RELIC_TREASURE'));return
-    # 遗迹寻宝: 开始 -> 直接结束(win=1)
-    r = flow.request("scene.activityHandler.beginRelicTreasure", {})
-    err = r.get("error") if isinstance(r, dict) else None
-    if err:
-        print("[遗迹寻宝] 开始跳过: %s" % err); return
-    print("[遗迹寻宝] 开始成功, 等待结束...")
-    time.sleep(SLEEP * 2)
-    end = flow.request("scene.activityHandler.endRelicTreasure", {"win": 1})
-    if isinstance(end, dict) and not end.get("error"):
-        give = end.get("give") or end.get("relicTreasure")
-        print("[遗迹寻宝] 结束成功, 奖励=%s" % give)
-    else:
-        print("[遗迹寻宝] 结束跳过: %s" % (end or {}).get("error"))
+        print('[遗迹任务] ' + _activity_disabled_reason('RUN_RELIC_TREASURE'));return
+    from relic_tasks import claim
+    return claim(flow, RECORD_INDEX)
 
 
 def run_stove(flow, info=None):
@@ -3403,9 +3401,24 @@ def claim_dragon_treasure_tasks(flow, info):
     print("[龙宫寻宝] 已领取%d/%d个已完成任务" % (claimed, len(ready)))
     return claimed
 
-_LIVENESS_RANGE = (990001, 990032)  # 每日活跃任务 qId 段（getQuestList 不返回 label/name）
+_LIVENESS_RANGE = (990001, 990033)  # 配置缺失时的兜底范围（getQuestList 不返回 label/name）
 _LIVENESS_FALLBACK = ((1, 0, 30), (2, 0, 60), (3, 0, 90), (4, 0, 120), (5, 0, 150),
                       (11, 1, 450), (12, 1, 900))
+
+
+def _liveness_ids():
+    """以 Liveness.json 的 qId 为准，配置新增任务时无需再改代码。"""
+    try:
+        from game_version import latest_config_folder
+        folder = latest_config_folder()
+        if folder is not None:
+            with open(os.path.join(folder, "Liveness.json"), encoding="utf-8-sig") as f:
+                ids = {int(k) for k in json.load(f)}
+            if ids:
+                return ids
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return set(range(_LIVENESS_RANGE[0], _LIVENESS_RANGE[1] + 1))
 
 
 def _liveness_rewards():
@@ -3429,7 +3442,7 @@ def _liveness_rewards():
 
 
 def claim_liveness(flow, info=None):
-    """领每日活跃：先按任务列表筛选 990001~990032 且 status==2，再按活跃点数领里程碑。
+    """领每日活跃：按 Liveness.json 的任务 ID 筛选 status==2，再按活跃点数领里程碑。
 
     不再盲提交整段 qId；只提交服务器已下发且已完成待领的活跃任务。
     info 可用时还会跳过已领/未到点的里程碑。
@@ -3441,6 +3454,7 @@ def claim_liveness(flow, info=None):
         print("[活跃任务] 任务列表查询失败：%s" % e)
         r = None
     quests = (r.get("quest") if isinstance(r, dict) else None) or []
+    liveness_ids = _liveness_ids()
     ready = []
     for q in quests:
         if not isinstance(q, dict):
@@ -3450,7 +3464,7 @@ def claim_liveness(flow, info=None):
             status = int(q.get("status") or 0)
         except (TypeError, ValueError):
             continue
-        if _LIVENESS_RANGE[0] <= qid <= _LIVENESS_RANGE[1] and status == 2:
+        if qid in liveness_ids and status == 2:
             ready.append((qid, str(q.get("name") or "")))
     if not ready:
         print("[活跃任务] 没有已完成待领取的活跃任务")

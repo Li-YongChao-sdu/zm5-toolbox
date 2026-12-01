@@ -6,7 +6,7 @@ FATAL_EXIT = 20
 PREPARE = ('RUN_FLUSHOU', 'RUN_GROWTH_BUFF', 'RUN_WEEKEND_BUFF')
 FINISH = ('RUN_CELEBRATION', 'RUN_WEEKEND_ONLINE', 'RUN_WHITE_DRAGON',
           'RUN_CELEBRATION_ONLINE', 'RUN_PERMANENT_FASHION', 'RUN_FASHION_ONLINE',
-          'RUN_LIVENESS')  # 在线时长类置底（15/20分钟），活跃奖励仍最后领取
+          'RUN_RELIC_TREASURE', 'RUN_LIVENESS')  # 遗迹在其他任务后，活跃领奖仍最后；在线时长类置底（15/20分钟），活跃奖励仍最后领取
 
 def is_expected_skip(message):
     return any(text in str(message) for text in (

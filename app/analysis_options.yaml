@@ -1,0 +1,36 @@
+include: package:flutter_lints/flutter.yaml
+
+# zm5 追加的代码质量约束（docs/STYLE.md §2）。
+# 交付判据：`flutter analyze --no-pub` 必须 0 issue。
+analyzer:
+  exclude:
+    - build/**
+    - tool/**
+    - ios/**
+    - android/**
+    - windows/**
+    - .dart_tool/**
+  errors:
+    invalid_annotation_target: ignore
+
+linter:
+  rules:
+    # 风格
+    prefer_single_quotes: true
+    directives_ordering: true
+    sort_child_properties_last: true
+    # 显式与不可变
+    always_declare_return_types: true
+    prefer_final_locals: true
+    prefer_final_fields: true
+    prefer_const_declarations: true
+    prefer_typing_uninitialized_variables: true
+    # 安全 / 卫生
+    avoid_print: true
+    unawaited_futures: true
+    unnecessary_lambdas: true
+    unnecessary_this: true
+    use_super_parameters: true
+    unrelated_type_equality_checks: true
+    # 少见写法收口（本轮新增，映射见 docs/STYLE.md §10）
+    use_colored_box: true

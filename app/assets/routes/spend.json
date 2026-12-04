@@ -1,0 +1,15 @@
+{
+  "_comment": "消耗声明（2026-11-08）。一条路由一行：哪张表 + 取哪一行（行模板）+ 说明。代码只剩通用的求值器与取料器，新玩法加一行数据即可，不必改任务。行模板只认 ${arg.*}（步骤参数）、${item.*}（任务给的少量运行时变量）、${info.*}（存档镜像），支持 + - 与字符串拼接；求值失败一律判「数据未就绪」，不许猜。",
+  "_why": "翅膀解锁失败的根因是任务从来没有『材料』概念：Wing.consume_subType/consume_count 没人读。这张表就是那份缺失的声明。",
+  "_exceptions": {
+    "scene.recordHandler.openPack": "开格成本的行号取决于 type（材料背包 2000+N / 材料仓库 5000+N），表里的行模板表达不了条件；由 bag_expand 在每次开格前用 plan 得到的成本调 ensureItemNeeds（同一条取料通道）。"
+  },
+  "routes": {
+    "scene.wingHandler.upgrade": {
+      "table": "Wing",
+      "row": "${arg.cfg.series}_${item.level + 1}",
+      "scope": "bagAndWarehouse",
+      "note": "翅膀激活/进阶共用一条路由：消耗写在『下一级』那一行（WingControl.as:163 先查 hasItem 再发）。未拥有 = 0 级 → 取 _1 行。"
+    }
+  }
+}

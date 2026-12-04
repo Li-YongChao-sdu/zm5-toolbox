@@ -1,0 +1,24 @@
+include: package:flutter_lints/flutter.yaml
+
+# 与 app/ 同一套追加约束（docs/STYLE.md §2），少几条只对 UI 有意义的规则。
+# 交付判据：`flutter analyze --no-pub` 必须 0 issue。
+analyzer:
+  exclude:
+    - build/**
+    - .dart_tool/**
+
+linter:
+  rules:
+    prefer_single_quotes: true
+    directives_ordering: true
+    always_declare_return_types: true
+    prefer_final_locals: true
+    prefer_final_fields: true
+    prefer_const_declarations: true
+    prefer_typing_uninitialized_variables: true
+    avoid_print: true
+    unawaited_futures: true
+    unnecessary_lambdas: true
+    unnecessary_this: true
+    use_super_parameters: true
+    unrelated_type_equality_checks: true

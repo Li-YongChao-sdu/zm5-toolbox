@@ -1,0 +1,103 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- REQUIRED for every build, not just debug.
+         Flutter's src/debug and src/profile manifests inject this permission for
+         development (hot reload / breakpoints), but a RELEASE build only merges
+         src/main - so without declaring it here the release APK has NO network
+         permission at all and every request fails with
+         "Failed host lookup ... No address associated with hostname" (errno 7).
+         Locked by test/platform/android_manifest_test.dart.
+    -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 保活自检要读「现在是 Wi-Fi 还是移动数据」——普通权限，不弹框。 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- 后台保活：有账号在线时用前台服务把进程留在前台，避免被系统冻成缓存进程
+         而掐断长连接（见 OnlineKeepAliveService.kt）。类型是 specialUse ——
+         dataSync 在 Android 15+ 有「24 小时累计 6 小时」上限，挂着过夜会被强制停。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Doze（灭屏静止约半小时）会掐后台网络，前台服务不豁免 → 需要用户允许加白名单。 -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <!-- 唤醒锁：前台服务只防进程被冻结，不防 CPU 睡眠。灭屏后 CPU 睡了，
+         心跳定时器不走，服务端等不到回包就会关连接。PARTIAL_WAKE_LOCK 只保 CPU、
+         不亮屏；由 OnlineKeepAliveService 在服务生命周期内持有。
+         同一权限也覆盖 WifiLock：CPU 醒着但 Wi-Fi 射频睡了，包一样收不到。 -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <application
+        android:label="zm5日常助手"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Specifies an Android theme to apply to this Activity as soon as
+                 the Android process has started. This theme is visible to the user
+                 while the Flutter UI initializes. After that, this theme continues
+                 to determine the Window background behind the Flutter UI. -->
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <!-- 后台保活服务：有账号在线就一直挂着（通知栏一条常驻提示）。
+             specialUse 的用途说明是 Android 14+ 的硬要求，侧载不走商店审核。 -->
+        <service
+            android:name=".OnlineKeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="维持游戏长连接会话在线（模拟官方客户端的常驻连接）" />
+        </service>
+        <!-- 日志导出分享：用 FileProvider 给系统分享面板临时授权访问缓存里的日志文件。 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+    <!-- Required to query activities that can process text, see:
+         https://developer.android.com/training/package-visibility and
+         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
+
+         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- 厂商「后台启动 / 自启动」设置页：Android 11+ 要声明包名才看得到，
+             否则 MainActivity.openAutoStart() 会以为页面不存在而直接降级。 -->
+        <package android:name="com.hihonor.systemmanager"/>
+        <package android:name="com.huawei.systemmanager"/>
+        <package android:name="com.miui.securitycenter"/>
+        <package android:name="com.coloros.safecenter"/>
+        <package android:name="com.oppo.safe"/>
+        <package android:name="com.coloros.oppoguardelf"/>
+        <package android:name="com.vivo.permissionmanager"/>
+        <package android:name="com.iqoo.secure"/>
+        <package android:name="com.samsung.android.lool"/>
+        <package android:name="com.meizu.safe"/>
+        <package android:name="com.lenovo.security"/>
+        <package android:name="com.asus.mobilemanager"/>
+    </queries>
+</manifest>

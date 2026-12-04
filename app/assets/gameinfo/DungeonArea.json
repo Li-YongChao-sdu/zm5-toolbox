@@ -1,0 +1,12 @@
+{
+ "_note": "副本大地图表（生成物，勿手改；重生成：python swf/scripts/gen_dungeon_area.py）。areas = 大地图清单：[{bandFrom, bandTo, name}]，band = 关区号（从 mapURL 的数字段算，三档共用）；关卡按关区号落进对应大地图。",
+ "ver": 1,
+ "areas": [
+  {"bandFrom":1,"bandTo":4,"name":"瑶池仙境"},
+  {"bandFrom":5,"bandTo":8,"name":"神雷玉府"},
+  {"bandFrom":9,"bandTo":12,"name":"北极天宫"},
+  {"bandFrom":13,"bandTo":16,"name":"青华长乐界"},
+  {"bandFrom":17,"bandTo":20,"name":"十洲三岛"},
+  {"bandFrom":21,"bandTo":27,"name":"斗府星宫"}
+ ]
+}

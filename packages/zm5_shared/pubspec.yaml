@@ -1,0 +1,12 @@
+name: zm5_shared
+description: "zm5 公共模块：pomelo 协议、路由字典、游戏数据表、脱敏。lib/ 纯 Dart，不 import Flutter。"
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.4
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter

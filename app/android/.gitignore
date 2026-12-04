@@ -1,0 +1,10 @@
+# Generated/local Android files; keep the portable Gradle wrapper.
+.gradle/
+.kotlin/
+.cxx/
+build/
+local.properties
+key.properties
+*.jks
+*.keystore
+**/GeneratedPluginRegistrant.java

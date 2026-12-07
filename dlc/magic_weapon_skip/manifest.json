@@ -1,0 +1,10 @@
+{
+  "id": "magic_weapon_skip",
+  "name": "法宝跨阶合成",
+  "version": "1.0.0",
+  "entry": "run.py",
+  "kind": "standalone-dlc",
+  "requires": ["python>=3.10", "tkinter", "zm5-toolbox-source"],
+  "network_actions": ["read-account-records", "read-selected-record", "single-material-compose"],
+  "auto_run": false
+}

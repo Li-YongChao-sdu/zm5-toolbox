@@ -31,14 +31,16 @@ class OldActivityPage:
 
         self.login = ttk.Frame(self.tabs, padding=12)
         ttk.Label(self.login, text='五日登录', font=('Microsoft YaHei', 13, 'bold')).pack(anchor='w')
-        ttk.Label(self.login, text='每日领取一次：第1天10张，第2–4天各15张，第5天20张。', wraplength=700).pack(anchor='w', pady=8)
+        from old_login_reward import reward_summary
+        self.login_summary=tk.StringVar(value=reward_summary())
+        ttk.Label(self.login, textvariable=self.login_summary, wraplength=700).pack(anchor='w', pady=8)
         ttk.Label(self.login, text='使用工具箱顶部当前账号及存档。与原活动共用领取记录；最终以服务器返回为准。', wraplength=700).pack(anchor='w', pady=4)
         actions = ttk.Frame(self.login)
         actions.pack(anchor='w', pady=12)
-        for text,claim in [('查询领取状态',False),('领取今日宝券',True)]:
+        for text,claim in [('查询领取状态',False),('领取今日奖励',True)]:
             button=ttk.Button(actions,text=text,command=lambda value=claim:self.run(value))
             button.pack(side='left',padx=(0,12));self.buttons.append(button)
-        ttk.Label(self.login, text='领取天数、宝券到账和点券核对结果显示在下方运行日志。', foreground='gray').pack(anchor='w')
+        ttk.Label(self.login, text='领取天数、实际奖励到账及点券元宝核对结果显示在下方运行日志。', foreground='gray').pack(anchor='w')
         self.training = ttk.Frame(self.tabs)
         canvas=tk.Canvas(self.training,highlightthickness=0)
         scrollbar=ttk.Scrollbar(self.training,orient='vertical',command=canvas.yview)
@@ -349,6 +351,8 @@ class OldActivityPage:
         elif visible:
             self.tabs.forget(self.login)
     def run(self, claim):
+        from old_login_reward import reward_summary
+        self.login_summary.set(reward_summary())
         if not unlocked(flag.get() for flag in self.flags) or self.app.running:
             return
         if not self.app._save_selected_slot():

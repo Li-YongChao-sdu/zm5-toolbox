@@ -4,6 +4,7 @@ import json
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from fashion_validity import validity
 
 ROOT=Path(__file__).resolve().parent
 TASK_ID=970002
@@ -86,12 +87,14 @@ def snapshot(flow,info,slot,quest,target=None):
     target=target or target_seconds()
     status=int((quest or {}).get('status',(quest or {}).get('state',0)) or 0)
     total=clock.total(quest)
+    activity=validity(info, now=clock.now())
     return {'uid':str(info.get('uid','')),'record':info.get('_id'),'slot':slot,
             'day':datetime.now(BEIJING).date().isoformat(),'target_seconds':target,
             'stored_seconds':_stored(quest),'session_seconds':clock.elapsed(),
             'estimated_seconds':min(target,total),'remaining_seconds':max(0,target-total),
             'quest_status':status,'present':quest is not None,'claimed':status==3,
-            'ready':status==2 or (status==1 and total>=target),
+            'activity_status':activity['status'],'activity_reason':activity['reason'],'activity_end':activity['end'],
+            'ready':activity['status']=='open' and (status==2 or (status==1 and total>=target)),
             'live':clock.closed is None}
 
 def emit(state):
@@ -105,6 +108,9 @@ def read_status(flow,info,slot):
 def claim_online(flow,info,slot,*,wait=False,sleep=None,output=emit,log=print):
     sleep=sleep or time.sleep
     state,quest=read_status(flow,info,slot);output(state)
+    if state['activity_status']!='open':
+        log('[永久时装] '+state['activity_reason']+'；未等待或提交领奖')
+        return {'status':state['activity_status'],'state':state}
     if state['claimed']:
         log('[永久时装] 在线任务今日已领取，跳过')
         return {'status':'already_claimed','state':state}
@@ -126,6 +132,8 @@ def claim_online(flow,info,slot,*,wait=False,sleep=None,output=emit,log=print):
             clock_for(flow).close()
             raise RuntimeError('在线连接已断开，停止计时及领奖')
         state=snapshot(flow,info,slot,quest,state['target_seconds']);output(state)
+        if state['activity_status']!='open':
+            return {'status':state['activity_status'],'state':state}
     # 不重入存档，不把本地估算写成服务器进度；只提交一次正常领奖。
     if wait:
         state,quest=read_status(flow,info,slot);output(state)

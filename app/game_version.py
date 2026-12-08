@@ -88,6 +88,11 @@ def config_is_stale(folder=None, now=None, days=8, hour=12):
     config_date = config_folder_date(folder)
     if config_date is None:
         return True
+    current = beijing_now(now)
+    monday = current.date() - timedelta(days=current.weekday())
+    weekly_check = datetime(monday.year,monday.month,monday.day,hour,tzinfo=BEIJING)
+    if current >= weekly_check and config_date < monday:
+        return True
     deadline = datetime(config_date.year, config_date.month, config_date.day,
                         hour, tzinfo=BEIJING) + timedelta(days=days)
     return beijing_now(now) >= deadline

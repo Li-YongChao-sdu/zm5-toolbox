@@ -25,6 +25,10 @@ def run(flow,info,slot,kind,only_claim_ids=None):
         return True
     try:
         if kind=='fashion':
+            from fashion_validity import validity
+            activity=validity(info)
+            if activity['status']!='open':
+                print('[%s] %s；跳过签到、任务及阶段领奖'%(label,activity['reason']));return
             state=info.get('dailyTaskSpecial') or {}
             if not state.get('startTime'):
                 print('[%s] 当前存档无活动，跳过'%label);return

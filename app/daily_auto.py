@@ -1497,6 +1497,11 @@ def claim_fashion_signin(flow, info):
     """永久时装：仅每日签到（scene.dailyTaskHandler.dailyTaskSignIn）。"""
     from datetime import datetime as _dt, timezone as _tz, timedelta as _td
     print("\n=== 永久时装·签到 ===")
+    from fashion_validity import validity
+    activity = validity(info)
+    if activity['status'] != 'open':
+        print('[永久时装] '+activity['reason']+'；跳过签到')
+        return
     state = info.get('dailyTaskSpecial') or {}
     if not state.get('startTime'):
         print("[永久时装] 当前存档无该活动，跳过")

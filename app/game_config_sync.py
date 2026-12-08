@@ -141,7 +141,7 @@ def _pause_path(dest_root=None):
 
 
 def paused_until(dest_root=None):
-    """返回本周暂停检查的截止时间；未暂停或已到期返回 None。"""
+    """返回暂停自动检查的截止时间；未暂停或已到期返回 None。"""
     try:
         data=json.loads(_pause_path(dest_root).read_text(encoding='utf-8'))
         until=datetime.fromisoformat(data['until'])
@@ -160,7 +160,7 @@ def _clear_pause(dest_root=None):
 
 
 def _next_check(item,local):
-    """服务器没有新包时，等到下一个配置日中午 12 点再检查。"""
+    """服务器没有新包时，最迟12小时后允许下次启动重查。"""
     today=beijing_now().date()
     dates=[]
     for name in (item.get('name'),local.name):
@@ -176,7 +176,7 @@ def _next_check(item,local):
     until=datetime(check.year,check.month,check.day,12,tzinfo=BEIJING)
     while until<=beijing_now():
         until+=timedelta(days=STEP)
-    return until
+    return min(until, beijing_now()+timedelta(hours=12))
 
 
 def _write_pause(dest_root,until,item,local):
@@ -220,7 +220,7 @@ def import_config(path,dest_root=None,log=print):
     return install_config(path.read_bytes(),path.name,dest_root,log)
 
 def sync(dest_root=None,log=print):
-    """下载并解包本周最新配置；服务器没有新包时暂停到下周再检查。"""
+    """下载并解包本周最新配置；服务器没有新包时最多暂停12小时。"""
     item=discover()
     if not item:raise RuntimeError('未发现可用配置（已回溯 %d 周）'%8)
     root=Path(dest_root or ROOT)
@@ -230,7 +230,7 @@ def sync(dest_root=None,log=print):
         if server_key and local_key and server_key<=local_key:
             until=_next_check(item,local)
             _write_pause(root,until,item,local)
-            log('服务器最新仍为 %s，本地已是 %s；本周暂停检查，下次 %s'
+            log('服务器最新仍为 %s，本地已是 %s；暂停自动检查，下次 %s'
                 %(item['name'],local.name,until.strftime('%m-%d %H:%M')))
             return {'name':item['name'],'folder':str(local),'tables':0,'skipped':[],
                     'up_to_date':True,'paused_until':until.isoformat()}
@@ -253,7 +253,7 @@ def ensure_config():
     local=latest_config_folder()
     if local is not None and not config_is_stale(local):return
     if local is not None and paused_until() is not None:
-        _startup_log('配置表本周已检查，服务器暂无新包，直接启动。')
+        _startup_log('配置表最近已检查，服务器暂无新包，暂沿用本地配置。')
         os.environ['ZM5_CONFIG_PREFLIGHT']='1'
         return
     _startup_log('正在检查并更新配置表，请稍候...')

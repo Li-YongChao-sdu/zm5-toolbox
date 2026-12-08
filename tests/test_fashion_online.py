@@ -33,6 +33,11 @@ class FakeFlow:
     def commits(self):return [c for c in self.calls if c[0]=='scene.questHandler.commitQuest']
 
 class FashionOnlineTests(unittest.TestCase):
+    def setUp(self):
+        p=patch('fashion_validity.validity',return_value={'status':'open','reason':'','end':''})
+        p.start();self.addCleanup(p.stop)
+        p=patch.object(online,'validity',return_value={'status':'open','reason':'','end':''})
+        p.start();self.addCleanup(p.stop)
     def claim(self,flow,**kwargs):
         with patch.object(online,'target_seconds',return_value=1200):
             return online.claim_online(flow,flow.info,0,output=lambda _:None,log=lambda _:None,**kwargs)

@@ -22,7 +22,7 @@ class ConfigSyncPage:
         preflight=os.environ.pop('ZM5_CONFIG_PREFLIGHT','0') == '1'
         self.status=tk.StringVar(value='本地最新：'+(local.name if local else '未找到已解包配置'))
         ttk.Label(self.page,textvariable=self.status,wraplength=900).pack(fill='x')
-        ttk.Label(self.page,text='检查本周 cg1 及热更序号，或选择本地 cg1 文件自动解包。本地配置超过 8 天（以配置日期当天中午 12 点起算）会在启动时自动更新；若服务器本周还没有新包，则暂停到下一个配置日中午再检查。限时活动按最新 Activity 表及关联配置的北京时间开放区间判断；更新完成后重启程序完全生效。过期或未开放入口隐藏，后台停止执行；轮回挑战与领奖分别判断。',foreground='#a06000',wraplength=900).pack(fill='x',pady=4)
+        ttk.Label(self.page,text='检查本周 cg1 及热更序号，或选择本地 cg1 文件自动解包。新配置周周一12点后，或本地配置超过8天，会在启动时自动更新；服务器暂无新包时最多暂停12小时，下次启动可重新检查。限时活动按最新 Activity 表及关联配置的北京时间开放区间判断；更新完成后重启程序完全生效。过期或未开放入口隐藏，后台停止执行；轮回挑战与领奖分别判断。',foreground='#a06000',wraplength=900).pack(fill='x',pady=4)
         self.settings_path=ROOT/'config_sync_settings.json'
         try:settings=json.loads(self.settings_path.read_text(encoding='utf-8'))
         except (OSError,ValueError):settings={}
@@ -32,10 +32,10 @@ class ConfigSyncPage:
         if local is None:
             self.status.set('本地未找到配置表：启动后自动从官方资源服下载并解压')
         elif pause:
-            self.status.set('本地最新：%s（本周服务器暂无新包，下次检查：%s）'
+            self.status.set('本地最新：%s（服务器暂无新包，下次检查：%s）'
                             %(local.name,pause.strftime('%m-%d %H:%M')))
         elif stale:
-            self.status.set('本地最新：%s（已超过 8 天，启动后自动更新）'%local.name)
+            self.status.set('本地最新：%s（已到更新检查时间，启动后自动更新）'%local.name)
         ttk.Checkbutton(self.page,text='启动时自动检查并解析本周 cg1',variable=self.auto,command=self.save_settings).pack(anchor='w')
         row=ttk.Frame(self.page);row.pack(fill='x',pady=4)
         self.start_button=ttk.Button(row,text='检查并更新配置',command=self.start,width=20);self.start_button.pack(side='left')
@@ -49,10 +49,10 @@ class ConfigSyncPage:
             elif stale and not saved_auto:self.page.after(1200,self.notice_stale)
 
     def notice_stale(self):
-        """本地配置过期且未勾选自动检查时，提示本次启动会强制更新。"""
+        """本地配置到期且未勾选自动检查时，提示本次启动会强制更新。"""
         if self.notified or not config_is_stale(latest_local()):return
         self.notified=True
-        messagebox.showinfo('配置表更新','本地配置已超过 8 天，已开始后台自动下载更新。\n下载完成后请重启程序。',parent=self.page.winfo_toplevel())
+        messagebox.showinfo('配置表更新','本地配置已到更新检查时间，已开始后台自动下载更新。\n下载完成后请重启程序。',parent=self.page.winfo_toplevel())
 
     def notice_missing(self):
         """缺少配置表且自动下载已启动时，只提示一次，避免用户误以为程序卡住。"""
@@ -93,7 +93,7 @@ class ConfigSyncPage:
         else:
             self.folder=result['folder']
             if result.get('up_to_date'):
-                self.lines.append('服务器暂无新包，本周暂停检查；下次 %s'
+                self.lines.append('服务器暂无新包，暂停自动检查；下次 %s'
                                   %datetime.fromisoformat(result['paused_until']).strftime('%m-%d %H:%M'))
             else:
                 self.installed=result['name'].replace('.swf','')
@@ -124,7 +124,7 @@ class ConfigSyncPage:
     def refresh(self):
         local=latest_local();pause=paused_until() if local else None
         if pause:
-            self.status.set('本地最新：%s（本周服务器暂无新包，下次检查：%s）'
+            self.status.set('本地最新：%s（服务器暂无新包，下次检查：%s）'
                             %(local.name,pause.strftime('%m-%d %H:%M')))
         else:
             self.status.set(xie_status_text())

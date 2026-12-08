@@ -15,12 +15,14 @@ def duration(seconds):
 def describe(data,extra=0):
     target=int(data['target_seconds'])
     estimate=min(target,int(data['estimated_seconds'])+max(0,int(extra)))
-    state=('今日已领取' if data['claimed'] else '当前未开放' if not data['present'] else
+    state=(data.get('activity_reason') if data.get('activity_status','open')!='open' else
+           '今日已领取' if data['claimed'] else '当前未开放' if not data['present'] else
            '估算已达标，领奖以服务器核验为准' if estimate>=target else '尚未达标')
+    deadline=('\n玉珠活动有效期至 '+data['activity_end'].replace('T',' ') if data.get('activity_end') else '')
     return ('槽%s｜%s\n服务器已存 %s｜本连接在线 %s｜累计估算 %s / %s｜估算剩余 %s\n%s' %
         (data['slot'],state,duration(data['stored_seconds']),duration(int(data['session_seconds'])+max(0,int(extra))),
          duration(estimate),duration(target),duration(max(0,target-estimate)),
-         '后台连接维持中；不反复查询任务' if data.get('live') else '本次连接已结束，以上为最后查询值，不继续累计'))
+         '后台连接维持中；不反复查询任务' if data.get('live') else '本次连接已结束，以上为最后查询值，不继续累计'))+deadline
 
 class FashionOnlinePanel:
     def __init__(self,app,parent):

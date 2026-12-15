@@ -32,13 +32,15 @@ def _checked(result, name):
     return result
 
 
-def _robot_fail(flow, copy_id, before_coin, slot, wait_seconds=9):
-    """机器人局：不跑本地战斗，按小局直接提交失败结算。
+def _robot_result(flow, copy_id, before_coin, slot, wait_seconds=9, win=False):
+    """机器人局：不跑本地战斗，按小局直接提交胜负结算。
 
     抓包实测（2026-12-15）：enterPveWait -> setPetPvpWaitPet -> startPveBattle
-    -> endPveBattle{btlResult:4, roomId:null, hps:[0,1]}，共 3 小局，
-    最后一局回包带最终 winType。
+    -> endPveBattle{btlResult:4, roomId:null, hps:[0,1]} 为判负，共 3 小局，
+    最后一局回包带最终 winType。判胜沿用万兽秘境已实测的 btlResult:5/hps:[1,0]，
+    乱斗场景尚未在线复测。
     """
+    label = "判胜" if win else "失败"
     _checked(flow.request("scene.petPvpHandler.enterPveWait", {"copyId": copy_id}),
              "进入机器人战斗")
     for number, index in enumerate((2, 0, 1), 1):
@@ -51,11 +53,14 @@ def _robot_fail(flow, copy_id, before_coin, slot, wait_seconds=9):
                  "开始第%d小局" % number)
         if wait_seconds > 0:
             time.sleep(wait_seconds)
-        reply = _checked(flow.request("scene.petPvpHandler.endPveBattle",
-                                      {"btlResult": 4, "roomId": None, "hps": [0, 1]}),
-                         "提交第%d小局失败" % number)
-        print("[灵宠乱斗] 第%d小局已提交失败：finish=%s winType=%s addPetBtlM=%s"
-              % (number, reply.get("finish"), reply.get("winType"), reply.get("addPetBtlM")), flush=True)
+        params = ({"btlResult": 5, "roomId": None, "hps": [1, 0]} if win
+                  else {"btlResult": 4, "roomId": None, "hps": [0, 1]})
+        reply = _checked(flow.request("scene.petPvpHandler.endPveBattle", params),
+                         "提交第%d小局%s" % (number, label))
+        print("[灵宠乱斗] 第%d小局已提交%s：finish=%s winType=%s addPetBtlM=%s"
+              % (number, label, reply.get("finish"), reply.get("winType"), reply.get("addPetBtlM")), flush=True)
+        if reply.get("finish"):
+            break
     for _ in range(5):
         latest = enter(flow, slot)
         coin = int(latest.get("petBtlM") or 0)
@@ -64,7 +69,7 @@ def _robot_fail(flow, copy_id, before_coin, slot, wait_seconds=9):
                   % (before_coin, coin, coin - before_coin), flush=True)
             return True
         time.sleep(2)
-    print("[灵宠乱斗] 已提交失败，但乱斗币未到账", flush=True)
+    print("[灵宠乱斗] 已提交%s，但乱斗币未到账" % label, flush=True)
     return False
 
 
@@ -103,17 +108,18 @@ def _print_grade(flow):
 
 
 def _one_match(flow, events, match_seconds, battle_seconds, exit_seconds=20, controller=None,
-               keepalive=True, robot_fail=False, robot_only=False, robot_wait=9,
+               keepalive=True, robot_fail=False, robot_win=False, robot_only=False, robot_wait=9,
                slot=0, coin_before=0, state=None, human_escape=False, human_escape_load=False):
     before = _checked(flow.request(R_INFO, {}), "读取乱斗状态")
     before_total = int(((before.get("petPvp") or {}).get("2") or {}).get("total") or 0)
     reply = _checked(flow.request(R_MATCH, {}), "发起匹配")
     if reply.get("pvpRobot"):
-        if robot_fail:
+        if robot_fail or robot_win:
             done = (state or {}).get("robot", 0) + 1
-            print("[灵宠乱斗] 匹配到机器人（连续第 %d 场），按策略直接提交 3 小局失败" % done, flush=True)
-            ok = _robot_fail(flow, reply.get("copyId"), coin_before, slot, robot_wait)
-            if state is not None and ok:
+            label = "判胜" if robot_win else "失败"
+            print("[灵宠乱斗] 匹配到机器人（连续第 %d 场），按策略直接提交 3 小局%s" % (done, label), flush=True)
+            ok = _robot_result(flow, reply.get("copyId"), coin_before, slot, robot_wait, win=robot_win)
+            if state is not None and ok and not robot_win:
                 state["robot"] = done
             return ok
     else:
@@ -243,6 +249,7 @@ def main():
     parser.add_argument("--exit-seconds", type=int, default=20, help="结算后保持心跳、等待房间关闭的秒数")
     parser.add_argument("--interactive", action="store_true", help="打开准备阶段手动选宠、上符窗口")
     parser.add_argument("--robot-fail", action="store_true", help="机器人局直接提交 3 小局失败，不跑本地战斗")
+    parser.add_argument("--robot-win", action="store_true", help="机器人局直接提交 3 小局胜利，不跑本地战斗")
     parser.add_argument("--robot-fail-streak", type=int, default=0, help="机器人连续失败 N 场后停止；遇到真人正常挂机并重置连续计数")
     parser.add_argument("--robot-only", action="store_true", help="只打机器人局，匹配到真人立即取消并停止")
     parser.add_argument("--human-escape", action="store_true", help="遇到真人直接断开连接逃跑并重连，用于累积连败求遇机器人；会计入逃跑，慎用")
@@ -254,6 +261,8 @@ def main():
     args = parser.parse_args()
     if args.matches < 1:
         parser.error("匹配场数须为正整数")
+    if args.robot_fail and args.robot_win:
+        parser.error("--robot-fail 与 --robot-win 不能同时使用")
     if args.match_seconds < 10 or not 60 <= args.battle_seconds <= 1800:
         parser.error("匹配至少等待10秒，单场挂机时间须为60～1800秒")
     if not 5 <= args.exit_seconds <= 120:
@@ -308,7 +317,7 @@ def main():
             print("[灵宠乱斗] 已打 %d/%d 场，逃跑 %d 次" % (played, args.matches, escapes), flush=True)
             result = _one_match(flow, events, args.match_seconds, args.battle_seconds, args.exit_seconds,
                                 keepalive=False, robot_fail=robot_fail,
-                              robot_only=args.robot_only, robot_wait=args.robot_wait,
+                              robot_win=args.robot_win, robot_only=args.robot_only, robot_wait=args.robot_wait,
                               slot=slot, coin_before=coin_before, state=state,
                               human_escape=args.human_escape, human_escape_load=args.human_escape_load)
             if result == "human_escape":

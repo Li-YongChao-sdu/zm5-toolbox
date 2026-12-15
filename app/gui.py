@@ -2648,7 +2648,7 @@ class DailyGUI:
         ttk.Label(pet_brawl_robot_row, text="机器人场判定：").pack(side=tk.LEFT)
         self.var_pet_brawl_robot = tk.StringVar(value="判负（3小局投降，连续失败4场停止，默认策略）")
         ttk.Combobox(pet_brawl_robot_row, textvariable=self.var_pet_brawl_robot, state="readonly", width=36,
-                     values=("判负（3小局投降，连续失败4场停止，默认策略）", "正常打")
+                     values=("判负（3小局投降，连续失败4场停止，默认策略）", "判胜（3小局直接判胜）")
                      ).pack(side=tk.LEFT)
 
 
@@ -10043,7 +10043,11 @@ class DailyGUI:
         robot = self.var_pet_brawl_robot.get()
         extra = []
         if robot.startswith("判负"):
-            extra.extend(["--robot-fail", "--robot-fail-streak", "4"])
+            extra.append("--robot-fail")
+            if "连续失败4场停止" in robot:
+                extra.extend(["--robot-fail-streak", "4"])
+        elif robot.startswith("判胜"):
+            extra.append("--robot-win")
         if human.startswith("进房"):
             extra.extend(["--human-escape-load", "--escape-limit", "3"])
         elif human.startswith("匹配阶段"):

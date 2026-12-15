@@ -71,8 +71,12 @@ def describe(app,key,modules):
     if page=='斗神/乱斗':
         pvp='开始斗神挂机' in row['label']
         text='北京时间%s｜匹配%s场'%('12:00–14:00、19:00–21:00' if pvp else '12:00–14:00、20:00–22:00',value(app,'var_pvp_matches' if pvp else 'var_pet_brawl_matches'))
-        if pvp and value(app,'var_pvp_robot_fail',False):
-            text+='｜全负：机器人/真人都判负'
+        if pvp:
+            if str(value(app,'var_pvp_robot_mode','')).startswith('判负'):
+                text+='｜机器人判负，连败7场停止'
+        else:
+            text+='｜真人：'+str(value(app,'var_pet_brawl_human','')).split('（')[0]
+            text+='｜机器人：'+str(value(app,'var_pet_brawl_robot','')).split('（')[0]
         return text
     if page=='BOSS挑战':
         if key=='RUN_MODULE_WORLD_ROOM':return '沿用包房窗口的账号分工、伤害和挂机设置'

@@ -2585,7 +2585,7 @@ class DailyGUI:
 
 
 
-        ttk.Label(pet_brawl_frame, text="开放时间：每天 12:00–14:00、20:00–22:00；逐场匹配并挂机。默认策略：机器人3小局直接投降、真人完成入房加载后断线逃跑（不占场数，默认最多3次）、机器人连续失败4场停止；今日乱斗币达到20/20自动停止。",
+        ttk.Label(pet_brawl_frame, text="开放时间：每天 12:00–14:00、20:00–22:00；逐场匹配并挂机。默认策略：机器人3小局直接投降（连续失败4场停止）、真人完成入房加载后断线逃跑（不占场数，默认最多3次），两项可在下方分别切换；今日乱斗币达到20/20自动停止。",
 
 
 
@@ -2637,15 +2637,19 @@ class DailyGUI:
                    command=self._start_pet_brawl_manual).pack(side=tk.LEFT)
         pet_brawl_mode_row = ttk.Frame(pet_brawl_frame)
         pet_brawl_mode_row.pack(anchor=tk.W, padx=8, pady=(0, 4))
-        ttk.Label(pet_brawl_mode_row, text="策略：").pack(side=tk.LEFT, anchor=tk.N)
-        self.var_pet_brawl_mode = tk.StringVar(value="机器人投降 + 真人进房逃跑（默认策略）")
-        pet_brawl_modes = ttk.Frame(pet_brawl_mode_row)
-        pet_brawl_modes.pack(side=tk.LEFT)
-        for index, text in enumerate(("机器人投降 + 真人进房逃跑（默认策略）", "仅机器人投降，真人正常挂机",
-                                      "机器人投降 + 真人匹配阶段逃跑", "原样挂机，机器人也正常打")):
-            ttk.Radiobutton(pet_brawl_modes, text=text, value=text,
-                            variable=self.var_pet_brawl_mode).grid(
-                row=index // 2, column=index % 2, sticky=tk.W, padx=(0, 12), pady=1)
+        ttk.Label(pet_brawl_mode_row, text="真人场判定：").pack(side=tk.LEFT)
+        self.var_pet_brawl_human = tk.StringVar(value="进房加载后逃跑（默认策略，最多3次）")
+        ttk.Combobox(pet_brawl_mode_row, textvariable=self.var_pet_brawl_human, state="readonly", width=30,
+                     values=("进房加载后逃跑（默认策略，最多3次）", "匹配阶段直接逃跑",
+                             "遇到真人立即退出并停止", "正常挂机")
+                     ).pack(side=tk.LEFT, padx=(0, 12))
+        pet_brawl_robot_row = ttk.Frame(pet_brawl_frame)
+        pet_brawl_robot_row.pack(anchor=tk.W, padx=8, pady=(0, 4))
+        ttk.Label(pet_brawl_robot_row, text="机器人场判定：").pack(side=tk.LEFT)
+        self.var_pet_brawl_robot = tk.StringVar(value="判负（3小局投降，连续失败4场停止，默认策略）")
+        ttk.Combobox(pet_brawl_robot_row, textvariable=self.var_pet_brawl_robot, state="readonly", width=36,
+                     values=("判负（3小局投降，连续失败4场停止，默认策略）", "正常打")
+                     ).pack(side=tk.LEFT)
 
 
 
@@ -2687,7 +2691,7 @@ class DailyGUI:
 
 
 
-        ttk.Label(pvp_frame, text="真人场判定：默认双方加载完成后3–6秒投降；机器人勾选时判负并连续失败7场停止，取消勾选则判胜。备用方案1为原仓库等对手退出报失败；开局投降为进场1–3秒直接报失败（测试用）；混合为等对手退出时按帧血量判胜负。",
+        ttk.Label(pvp_frame, text="真人场判定：默认双方加载完成后3–6秒投降；机器人场默认判负并连续失败7场停止，可切换为判胜。备用方案1为原仓库等对手退出报失败；开局投降为进场1–3秒直接报失败（测试用）；混合为等对手退出时按帧血量判胜负。",
 
 
 
@@ -2727,19 +2731,19 @@ class DailyGUI:
 
         pvp_mode_row = ttk.Frame(pvp_frame)
         pvp_mode_row.pack(anchor=tk.W, padx=8, pady=(0, 4))
-        ttk.Label(pvp_mode_row, text="判定模式：").pack(side=tk.LEFT, anchor=tk.N)
+        ttk.Label(pvp_mode_row, text="真人场判定：").pack(side=tk.LEFT)
         self.var_pvp_mode = tk.StringVar(value="真人3–6秒投降（默认策略）")
-        pvp_modes = ttk.Frame(pvp_mode_row)
-        pvp_modes.pack(side=tk.LEFT)
-        for index, text in enumerate(("真人3–6秒投降（默认策略）", "备用方案1：原仓库等对手退出",
-                                      "开局投降：进场1–3秒报失败", "混合：等对手退出+帧血量")):
-            ttk.Radiobutton(pvp_modes, text=text, value=text, variable=self.var_pvp_mode).grid(
-                row=index // 2, column=index % 2, sticky=tk.W, padx=(0, 12), pady=1)
+        ttk.Combobox(pvp_mode_row, textvariable=self.var_pvp_mode, state="readonly", width=30,
+                     values=("真人3–6秒投降（默认策略）", "备用方案1：原仓库等对手退出",
+                             "开局投降：进场1–3秒报失败", "混合：等对手退出+帧血量")
+                     ).pack(side=tk.LEFT, padx=(0, 12))
         pvp_robot_row = ttk.Frame(pvp_frame)
-        pvp_robot_row.pack(anchor=tk.W, padx=8, pady=(0, 7))
-        self.var_pvp_robot_fail = tk.BooleanVar(value=True)
-        ttk.Checkbutton(pvp_robot_row, text="机器人局也判负（连续失败7场停止）",
-                        variable=self.var_pvp_robot_fail).pack(side=tk.LEFT)
+        pvp_robot_row.pack(anchor=tk.W, padx=8, pady=(0, 4))
+        ttk.Label(pvp_robot_row, text="机器人场判定：").pack(side=tk.LEFT)
+        self.var_pvp_robot_mode = tk.StringVar(value="判负（连续失败7场停止，默认策略）")
+        ttk.Combobox(pvp_robot_row, textvariable=self.var_pvp_robot_mode, state="readonly", width=30,
+                     values=("判负（连续失败7场停止，默认策略）", "判胜（按原仓库逻辑）")
+                     ).pack(side=tk.LEFT)
 
 
 
@@ -10035,14 +10039,17 @@ class DailyGUI:
 
 
 
-        mode = self.var_pet_brawl_mode.get()
+        human = self.var_pet_brawl_human.get()
+        robot = self.var_pet_brawl_robot.get()
         extra = []
-        if mode.startswith("机器人投降 + 真人进房逃跑"):
-            extra = ["--robot-fail", "--robot-fail-streak", "4", "--human-escape-load", "--escape-limit", "3"]
-        elif mode.startswith("仅机器人投降"):
-            extra = ["--robot-fail", "--robot-fail-streak", "4"]
-        elif mode.startswith("机器人投降 + 真人匹配阶段逃跑"):
-            extra = ["--robot-fail", "--robot-fail-streak", "4", "--human-escape", "--escape-limit", "3"]
+        if robot.startswith("判负"):
+            extra.extend(["--robot-fail", "--robot-fail-streak", "4"])
+        if human.startswith("进房"):
+            extra.extend(["--human-escape-load", "--escape-limit", "3"])
+        elif human.startswith("匹配阶段"):
+            extra.extend(["--human-escape", "--escape-limit", "3"])
+        elif human.startswith("遇到真人"):
+            extra.append("--robot-only")
         args = [os.path.join(HERE, "pet_brawl.py"), "--matches", str(matches)] + extra
         self._launch(args)
 
@@ -10136,7 +10143,7 @@ class DailyGUI:
             extra.append("--instant-fail")
         elif mode.startswith("混合"):
             extra.append("--model-fail")
-        if self.var_pvp_robot_fail.get():
+        if self.var_pvp_robot_mode.get().startswith("判负"):
             extra.extend(["--robot-fail", "--robot-streak", "7"])
         self._launch([os.path.join(HERE, "pvp_idle.py"), "--matches", str(matches)] + extra)
 

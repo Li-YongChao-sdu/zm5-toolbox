@@ -1,4 +1,4 @@
-"""旧活动商店页及五框控制的五日登录子页。"""
+"""旧活动商店页；五日登录与刷花入口停用。"""
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, messagebox
@@ -17,7 +17,7 @@ class OldActivityPage:
     def __init__(self, app, notebook):
         self.app = app
         self.page = ttk.Frame(notebook, padding=10)
-        notebook.add(self.page, text='刷去益灵花')
+        notebook.add(self.page, text='旧活动商店')
         row = ttk.Frame(self.page)
         row.pack(anchor='w', pady=(0, 8))
         self.flags = [tk.BooleanVar(value=False) for _ in range(5)]
@@ -29,33 +29,8 @@ class OldActivityPage:
         self.buttons=[]
         # Other old activity entries are temporarily hidden.
 
-        self.login = ttk.Frame(self.tabs, padding=12)
-        ttk.Label(self.login, text='五日登录', font=('Microsoft YaHei', 13, 'bold')).pack(anchor='w')
-        from old_login_reward import reward_summary
-        self.login_summary=tk.StringVar(value=reward_summary())
-        ttk.Label(self.login, textvariable=self.login_summary, wraplength=700).pack(anchor='w', pady=8)
-        ttk.Label(self.login, text='使用工具箱顶部当前账号及存档。与原活动共用领取记录；最终以服务器返回为准。', wraplength=700).pack(anchor='w', pady=4)
-        actions = ttk.Frame(self.login)
-        actions.pack(anchor='w', pady=12)
-        for text,claim in [('查询领取状态',False),('领取今日奖励',True)]:
-            button=ttk.Button(actions,text=text,command=lambda value=claim:self.run(value))
-            button.pack(side='left',padx=(0,12));self.buttons.append(button)
-        ttk.Label(self.login, text='领取天数、实际奖励到账及点券元宝核对结果显示在下方运行日志。', foreground='gray').pack(anchor='w')
-        self.training = ttk.Frame(self.tabs)
-        canvas=tk.Canvas(self.training,highlightthickness=0)
-        scrollbar=ttk.Scrollbar(self.training,orient='vertical',command=canvas.yview)
-        canvas.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side='right',fill='y');canvas.pack(side='left',fill='both',expand=True)
-        body=ttk.Frame(canvas,padding=8);window=canvas.create_window(0,0,window=body,anchor='nw')
-        body.bind('<Configure>',lambda e:canvas.configure(scrollregion=canvas.bbox('all')))
-        canvas.bind('<Configure>',lambda e:canvas.itemconfigure(window,width=e.width))
-        def wheel(event):
-            if str(self.training) in self.tabs.tabs() and self.tabs.select()==str(self.training) and str(event.widget).startswith(str(self.training)):
-                canvas.yview_scroll(-int(event.delta/120),'units')
-        self.page.bind_all('<MouseWheel>',wheel,add='+')
-        if callable(getattr(app,'attach_pet_training',None)):app.attach_pet_training(body)
-        self.tabs.add(self.training,text='刷益灵花')
-        self.tabs.select(self.training)
+        # 五日登录已移除：不创建子页、查询或领奖按钮。
+        # 刷花流程已停用：不创建子页或绑定可执行按钮。
         self.build_soul_panel()
     def build_soul_panel(self):
         page=ttk.Frame(self.tabs,padding=6);self.tabs.add(page,text='灵魂商品 / 节日礼包')
@@ -344,20 +319,9 @@ class OldActivityPage:
         self.app._launch(args)
 
     def update_visibility(self):
-        visible = str(self.login) in self.tabs.tabs()
-        if unlocked(flag.get() for flag in self.flags):
-            if not visible:
-                self.tabs.add(self.login, text='五日登录')
-        elif visible:
-            self.tabs.forget(self.login)
+        # 保留既有开关回调兼容；不再显示五日登录或刷花子页。
+        return
+
     def run(self, claim):
-        from old_login_reward import reward_summary
-        self.login_summary.set(reward_summary())
-        if not unlocked(flag.get() for flag in self.flags) or self.app.running:
-            return
-        if not self.app._save_selected_slot():
-            return
-        args=[str(Path(__file__).resolve().parent/'old_login_reward.py')]
-        if claim:
-            args.append('--claim')
-        self.app._launch(args)
+        # 兼容旧绑定，入口停用后不启动五日领奖子进程。
+        return

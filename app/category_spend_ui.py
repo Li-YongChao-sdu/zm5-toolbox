@@ -10,7 +10,7 @@ def page_category(title):
     if title=='活动副本':return 'festival'
     if title in ('周常副本／领奖','BOSS挑战'):return 'weekly'
     if title in ('日常副本','一键刷图','关卡设置'):return 'dungeons'
-    if title=='刷去益灵花':return 'commerce'
+    if title=='旧活动商店':return 'commerce'
     if any(x in title for x in ('商店','背包','仓库','兑换','邮件','黑市')):return 'commerce'
     if any(x in title for x in ('宠','幻兽','洗练','炼丹')) and title not in ('斗神/乱斗','藏宝洞'):return 'cultivation'
     return None

@@ -292,7 +292,7 @@ def render(app, payload):
                 if row.get('growthRate') is not None:label += ' | 成长率 '+str(row['growthRate'])
             label += ' | '+eid
             loc = row.get('location') or row.get('pos')
-            if loc and key in ('rune','feather'):label += ' | '+loc
+            if loc and key in ('rune','feather','jingpo','zhenyan'):label += ' | '+loc
             objects[label]=eid
         section['rows']={str(row['entityId']):row for row in status['candidates'].get(key,[])}
         section['objects']=objects;section['combo'].configure(values=list(objects))

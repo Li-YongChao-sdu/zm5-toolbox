@@ -630,6 +630,16 @@ def _one_match(flow, events, slot, before, match_seconds, battle_seconds,
                 pass
 
 
+def _daily_limit():
+    """每日斗宠币上限，配置在 PetBattleHelper.petBattleMoneyDayNum。"""
+    from game_version import config_table_path
+    try:
+        data = json.loads(config_table_path("PetBattleHelper").read_text(encoding="utf-8-sig"))
+        return int((data.get("1") or {}).get("petBattleMoneyDayNum") or 20)
+    except Exception:
+        return 20
+
+
 def main():
     parser = argparse.ArgumentParser(description="斗神大会匹配，默认7场真人局（机器人局不计入）")
     parser.add_argument("--matches", type=int, default=7,
@@ -639,6 +649,8 @@ def main():
     parser.add_argument("--robot-fail", action="store_true", help="机器人场也提交失败结算")
     parser.add_argument("--robot-fail-streak", type=int, default=0,
                         help="连败达到 N 场后再遇到机器人时，机器人局也提交失败（0=关闭）")
+    parser.add_argument("--robot-streak", type=int, default=0,
+                        help="机器人局连续失败 N 场后停止（0=关闭）")
     parser.add_argument("--instant-fail", action="store_true",
                         help="进战斗后立即按 alld 提交失败（仅测试服务器判定，勿用于正式挂机）")
     parser.add_argument("--surrender", action="store_true",
@@ -671,10 +683,16 @@ def main():
             flow.on(route, lambda body, name=route: events.put((name, body)))
         progress = _task_progress(info)
         season = info.get("pvpSeason") or {}
+        daily_limit = _daily_limit()
+        daily_used = int((info.get("everyDaySetting") or {}).get("addPetPvpM") or 0)
+        if daily_used >= daily_limit:
+            print("[斗神大会] 今日斗宠币已满 %d/%d，停止" % (daily_used, daily_limit), flush=True)
+            return 0
         print("[斗神大会] 存档槽 %d，今日任务 %s，逃跑 %s/%s，本次计划 %d 场真人局（机器人局不计入）" %
               (slot, "%d/%d" % (progress, TARGET) if progress is not None else "未显示",
                season.get("escape"), season.get("totalEscape"), args.matches), flush=True)
         loss_streak = 0
+        robot_streak = 0
         real_played = 0
         attempts = 0
         max_attempts = args.matches * 5 + 5
@@ -692,7 +710,13 @@ def main():
                 break
             if robot:
                 print("[斗神大会] 本场为机器人局，不计入真人局次数", flush=True)
+                if args.robot_fail:
+                    robot_streak += 1
+                if args.robot_streak and robot_streak >= args.robot_streak:
+                    print("[斗神大会] 机器人已连续失败 %d 场，按策略停止" % robot_streak, flush=True)
+                    break
             else:
+                robot_streak = 0
                 real_played += 1
             if won is True:
                 loss_streak = 0
@@ -700,6 +724,10 @@ def main():
                 loss_streak += 1
                 print("[斗神大会] 当前连败 %d 场" % loss_streak, flush=True)
             info = enter(flow, slot)
+            daily_used = int((info.get("everyDaySetting") or {}).get("addPetPvpM") or 0)
+            if daily_used >= daily_limit:
+                print("[斗神大会] 今日斗宠币已满 %d/%d，停止" % (daily_used, daily_limit), flush=True)
+                break
             if real_played < args.matches and attempts < max_attempts:
                 time.sleep(3)
         if real_played < args.matches and attempts >= max_attempts:

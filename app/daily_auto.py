@@ -274,6 +274,9 @@ RUN_CLOUD_LADDER = True   # 夺宝云梯: 免费1次
 RUN_DOG_CARD = False      # 账号共享每日普通抽狗卡；服务端判定剩余次数
 RUN_ELITE_STONE = False  # 日常：精英免费翻牌获取每日4个万能强化石
 RUN_THANKSGIVING_LOGIN = False
+RUN_ANCIENT_FORMULA = False
+ANCIENT_FORMULA_ID = 0
+RUN_BEAST_INVASION = False
 RUN_TURKEY_BOUNTY = False
 RUN_MAGIC_RABBIT = False  # 主线追加魔玉兔，每日活动次数上限2
 RUN_MAGIC_CRYSTAL = False  # 魔法水晶球：手动领取至每日11个
@@ -1632,7 +1635,7 @@ def battle_arena(flow, handler="arena", label="竞技场", max_rounds=None, info
     顺序为 周日~周六: 周日10/周一5/周二5/周三5/周四5/周五10/周六10, 即周567=10)。
     预检: 用 getArenaInfo 的 jjcChallengeNum 当天值做免费上限;
     免费段只调 beginArenaBattle/endArenaBattle, 付费续战仅在开关启用后执行。
-    报名是独立任务：这里只读检查本周报名状态，未报名则跳过，不会自动报名。"""
+    报名是独立任务：这里只读检查本周报名状态，未报名也继续挑战（实测可打，仅不计排名），不会自动报名。"""
     import arena_registration
     if info is None:
         info = arena_registration.entry_info(flow)
@@ -1640,8 +1643,7 @@ def battle_arena(flow, handler="arena", label="竞技场", max_rounds=None, info
         print("[%s] 斗宠阵容未设置（请先在游戏内设置斗宠阵容），跳过" % label)
         return
     if not arena_registration.enrolled_now(flow, handler, info=info):
-        print("[%s] 本周未报名，跳过对战（报名是独立任务，请先勾选报名或手动报名）" % label)
-        return
+        print("[%s] 本周未报名，仍继续挑战（不报名也可对战，仅不计排名/赛季奖励）" % label, flush=True)
     home = flow.request("scene.%sHandler.getArenaInfo" % handler, {})
     if not isinstance(home, dict) or home.get("error"):
         print("[%s] 读取竞技场信息失败: %s" % (label, home))
@@ -3769,6 +3771,13 @@ def main():
     if RUN_THANKSGIVING_LOGIN:
         from thanksgiving_login import claim
         _step('感恩节五日登录', claim, flow, RECORD_INDEX)
+    if RUN_BEAST_INVASION:
+        from turkey_activity import run as run_invasion
+        _step('凶兽入侵', run_invasion, flow, info, RECORD_INDEX,
+              activity_key='RUN_BEAST_INVASION', label='凶兽入侵', link_field='xiongShouId')
+    if RUN_ANCIENT_FORMULA:
+        from formula_batch import run as run_formula
+        _step('上古丹方', run_formula, flow, info, RECORD_INDEX)
     if RUN_TURKEY_BOUNTY:
         from turkey_activity import run as run_turkey_bounty
         _step('火鸡悬赏令', run_turkey_bounty, flow, info, RECORD_INDEX)

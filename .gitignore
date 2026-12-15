@@ -58,3 +58,5 @@ app/运行记录/
 app/擂台预测检测/
 **/*.private.json
 **/*.private.jsonl
+
+app/ancient_formula_reports/

@@ -104,7 +104,7 @@ class Finalize:
         self.log('finalized',{'retained':len(self.state['retained']),'released':len(self.state['released']),'manifest':str(self.path)})
         return self.state
 
-def run_cycle(flow,info,account,count,mode,cycles,manifest,password,table,prepare_bonus=True,prepare_space=None,retain_min=3,harvest=False,seconds=8,early_stop=False,passive_target=3,max_level=45,map_id=None,auto_reconnect=True):
+def run_cycle(flow,info,account,count,mode,cycles,manifest,password,table,prepare_space=None,retain_min=3,harvest=False,seconds=8,early_stop=False,passive_target=3,max_level=45,map_id=None,auto_reconnect=True):
     from pet_training_log import say,duration,Feedback
     if retain_min not in (2,3):raise ValueError('保留潜能等级须为2或3')
     runfolder=ROOT/'pet_training_cycles'/datetime.now().strftime('%Y%m%d_%H%M%S_%f')
@@ -140,7 +140,7 @@ def run_cycle(flow,info,account,count,mode,cycles,manifest,password,table,prepar
                     current=capture.path;info=capture.info
                     timing['capture_seconds']=round(time.monotonic()-capture_started,3)
                 state['active_manifest']=str(current);atomic(statepath,state)
-                level=Leveling(flow,info,account,current,mode,table,prepare_bonus=prepare_bonus,seconds=seconds,early_stop=early_stop,passive_target=passive_target,max_level=max_level,mid=map_id)
+                level=Leveling(flow,info,account,current,mode,table,seconds=seconds,early_stop=early_stop,passive_target=passive_target,max_level=max_level,mid=map_id)
                 level.data['retain_min_potential']=retain_min;level.save()
                 level_started=time.monotonic()
                 try:level.run()
@@ -236,7 +236,7 @@ def run_cycle(flow,info,account,count,mode,cycles,manifest,password,table,prepar
         except Exception:pass
 
 def main():
-    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--action',choices=['finalize','cycle'],default='finalize');ap.add_argument('--manifest',type=Path);ap.add_argument('--mode',choices=['auto','p1','both'],default='auto');ap.add_argument('--count',type=int,default=10);ap.add_argument('--cycles',type=int,default=0);ap.add_argument('--no-exp-buffs',action='store_true');ap.add_argument('--retain-min',type=int,choices=[2,3],default=3);ap.add_argument('--harvest',action='store_true');ap.add_argument('--early-stop',action='store_true');ap.add_argument('--target-passive',type=int,choices=[2,3],default=3);ap.add_argument('--max-level',type=int,default=45);ap.add_argument('--apply',action='store_true');ap.add_argument('--seconds',type=float,default=8);ap.add_argument('--account',default='');ap.add_argument('--slot',type=int);ap.add_argument('--map',type=int,default=0);ap.add_argument('--no-auto-reconnect',dest='auto_reconnect',action='store_false',default=True);args=ap.parse_args()
+    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--action',choices=['finalize','cycle'],default='finalize');ap.add_argument('--manifest',type=Path);ap.add_argument('--mode',choices=['auto','p1','both'],default='auto');ap.add_argument('--count',type=int,default=10);ap.add_argument('--cycles',type=int,default=0);ap.add_argument('--retain-min',type=int,choices=[2,3],default=3);ap.add_argument('--harvest',action='store_true');ap.add_argument('--early-stop',action='store_true');ap.add_argument('--target-passive',type=int,choices=[2,3],default=3);ap.add_argument('--max-level',type=int,default=45);ap.add_argument('--apply',action='store_true');ap.add_argument('--seconds',type=float,default=8);ap.add_argument('--account',default='');ap.add_argument('--slot',type=int);ap.add_argument('--map',type=int,default=0);ap.add_argument('--no-auto-reconnect',dest='auto_reconnect',action='store_false',default=True);args=ap.parse_args()
     if args.count<1 or args.cycles<0:ap.error('数量须大于0；轮数0表示持续循环')
     if not args.apply:
         print('预演：每批%d只，%s出战，循环%s轮；抓宠→%s→%s→按剩余潜能≥%d级保留，其余本批放生。只处理本批ID，不处理原有宠物。'%(args.count,args.mode,args.cycles or '持续','早停判定%d级潜能（达标／潜能格满／%d级封顶即停，角色等级更低时取角色等级）'%(args.target_passive,args.max_level) if args.early_stop else '75级→已有≥2级潜能者101级','按VIP返还遗忘≥3级潜能换益灵花，消耗去灵花且不补购' if args.harvest else '不遗忘潜能',args.retain_min));return
@@ -263,7 +263,7 @@ def main():
             job=Finalize(flow,info,ta.ACCT,path,os.environ.get('ZM5_PET_CAPTURE_PASSWORD','').strip())
             try:job.run()
             except Exception as exc:job.state.update(status='failed',error=str(exc));job.save();raise
-        else:run_cycle(flow,info,ta.ACCT,args.count,args.mode,args.cycles,args.manifest,os.environ.get('ZM5_PET_CAPTURE_PASSWORD','').strip(),table('PetEXP'),prepare_bonus=not args.no_exp_buffs,retain_min=args.retain_min,harvest=args.harvest,seconds=args.seconds,early_stop=args.early_stop,passive_target=args.target_passive,max_level=args.max_level,map_id=args.map or None,auto_reconnect=args.auto_reconnect)
+        else:run_cycle(flow,info,ta.ACCT,args.count,args.mode,args.cycles,args.manifest,os.environ.get('ZM5_PET_CAPTURE_PASSWORD','').strip(),table('PetEXP'),retain_min=args.retain_min,harvest=args.harvest,seconds=args.seconds,early_stop=args.early_stop,passive_target=args.target_passive,max_level=args.max_level,map_id=args.map or None,auto_reconnect=args.auto_reconnect)
     except Exception as exc:
         if args.action!='cycle' or flow is None:
             from pet_training_log import connection_notice

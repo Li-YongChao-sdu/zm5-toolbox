@@ -712,6 +712,8 @@ TASKS = [
 
 
     ("感恩节五日登录", "RUN_THANKSGIVING_LOGIN", False, False, "仅领取当天可领的免费奖励，每日一次"),
+    ("凶兽入侵", "RUN_BEAST_INVASION", False, False, "读取本期每日上限；复用免费普通主线，仅拾取凶兽奖励，未下发活动掉落则停止；不开宝箱"),
+    ("上古丹方（本重火全炼→升炉→售丹）", "RUN_ANCIENT_FORMULA", False, False, "补齐本重火当前炉阶全部丹方→正常升一阶→出售旧炉阶全部成品；材料不足或冷却跳过，不花点券"),
     ("火鸡悬赏令", "RUN_TURKEY_BOUNTY", False, False, "按最新配置完成剩余次数；已通关普通主线优先高概率，仅领取火鸡掉落，不自动开烤盘"),
     ("魔玉兔", "RUN_MAGIC_RABBIT", False, False, "每日活动上限2次；只选可免费进入的已通关普通主线，只领取活动怪奖励；需背包空间"),
     ("万能强化石（每日4个）", "RUN_ELITE_STONE", False, False, "从精英碧玉径顺序免费翻牌；不拾取场景掉落，保留强化石，其余新增可售道具自动出售；今日4个即停"),
@@ -933,7 +935,7 @@ TASK_PAGES = {
 
 
 
-        "RUN_THANKSGIVING_LOGIN", "RUN_TURKEY_BOUNTY", "RUN_MAGIC_RABBIT", "RUN_MAGIC_CRYSTAL", "RUN_WISH_POOL_REWARD", "RUN_WISH_POOL_RANDOM", "RUN_CELEBRATION", "RUN_CELEBRATION_ONLINE", "RUN_CLIMB_HIGH",
+        "RUN_ANCIENT_FORMULA", "RUN_BEAST_INVASION", "RUN_THANKSGIVING_LOGIN", "RUN_TURKEY_BOUNTY", "RUN_MAGIC_RABBIT", "RUN_MAGIC_CRYSTAL", "RUN_WISH_POOL_REWARD", "RUN_WISH_POOL_RANDOM", "RUN_CELEBRATION", "RUN_CELEBRATION_ONLINE", "RUN_CLIMB_HIGH",
 
 
 
@@ -2619,7 +2621,7 @@ class DailyGUI:
 
 
 
-        self.btn_pet_brawl = ttk.Button(pet_brawl_row, text="开始匹配挂机", command=self._start_pet_brawl)
+        self.btn_pet_brawl = ttk.Button(pet_brawl_row, text="开始匹配（人机投降/真人进房逃跑）", command=self._start_pet_brawl)
 
 
 
@@ -2715,19 +2717,15 @@ class DailyGUI:
         pvp_mode_row = ttk.Frame(pvp_frame)
         pvp_mode_row.pack(anchor=tk.W, padx=8, pady=(0, 7), before=pvp_row)
         ttk.Label(pvp_mode_row, text="判定模式：").pack(side=tk.LEFT)
-        self.var_pvp_mode = tk.StringVar(value="真人3–6秒投降（机器人判胜，默认）")
+        self.var_pvp_mode = tk.StringVar(value="真人3–6秒投降（默认策略）")
         ttk.Combobox(pvp_mode_row, textvariable=self.var_pvp_mode, state="readonly",
                      width=30,
-                     values=("真人3–6秒投降（机器人判胜，默认）", "备用方案1：原仓库等对手退出",
+                     values=("真人3–6秒投降（默认策略）", "备用方案1：原仓库等对手退出",
                              "开局投降：进场1–3秒报失败", "混合：等对手退出+帧血量")
                      ).pack(side=tk.LEFT, padx=4)
-        self.var_pvp_robot_fail = tk.BooleanVar(value=False)
-        ttk.Checkbutton(pvp_mode_row, text="机器人局也判负（连败",
+        self.var_pvp_robot_fail = tk.BooleanVar(value=True)
+        ttk.Checkbutton(pvp_mode_row, text="机器人局也判负（连续失败7场停止）",
                         variable=self.var_pvp_robot_fail).pack(side=tk.LEFT, padx=(8, 0))
-        self.var_pvp_robot_streak = tk.IntVar(value=2)
-        ttk.Spinbox(pvp_mode_row, from_=1, to=10, width=3, state="readonly",
-                    textvariable=self.var_pvp_robot_streak).pack(side=tk.LEFT, padx=2)
-        ttk.Label(pvp_mode_row, text="场后）").pack(side=tk.LEFT)
 
 
 
@@ -5025,6 +5023,10 @@ class DailyGUI:
 
         self.feature_buttons.extend(self.rebirth_trial_page.buttons)
 
+        from seasonal_craft_ui import SeasonalCraftPanel
+        self.seasonal_craft_panel = SeasonalCraftPanel(self, pages['活动副本'])
+        self.feature_buttons.extend(self.seasonal_craft_panel.buttons)
+
         self.stove_page = StovePage(self, self.backup_function_notebook)
 
 
@@ -5081,7 +5083,7 @@ class DailyGUI:
                 self.fun_activity_notebook.insert('end', fun_tabs[title])
 
         backup_tabs = {self.backup_function_notebook.tab(tab, 'text'): tab for tab in self.backup_function_notebook.tabs()}
-        for title in ('联盟仓库', '刷去益灵花', '灵宠试炼', '材料置换', '背包/仓库', '抓宠', '宠物上推荐', '炼丹炉'):
+        for title in ('联盟仓库', '旧活动商店', '灵宠试炼', '材料置换', '背包/仓库', '抓宠', '宠物上推荐', '炼丹炉'):
             if title in backup_tabs:
                 self.backup_function_notebook.insert('end', backup_tabs[title])
 
@@ -5185,7 +5187,7 @@ class DailyGUI:
         for nested_title, nested_page in (('宠物上推荐', self.pet_mating_page.page), ('藏宝洞', self.card_cave_target_page.page), ('炼丹炉', self.stove_page.page), ('黑市', self.black_market_page.page)):
             self.spend_permissions.mount(nested_page, page_category(nested_title))
 
-        for nested_title, nested_page in (('灵宠试炼', self.pet_trial_page.page), ('材料置换', self.material_exchange_page.page), ('背包/仓库', self.bag_warehouse_page.launcher), ('刷去益灵花', self.old_activity_page.page)):
+        for nested_title, nested_page in (('灵宠试炼', self.pet_trial_page.page), ('材料置换', self.material_exchange_page.page), ('背包/仓库', self.bag_warehouse_page.launcher), ('旧活动商店', self.old_activity_page.page)):
             self.spend_permissions.mount(nested_page, page_category(nested_title))
 
         from collapsible_panels import install
@@ -5239,6 +5241,7 @@ class DailyGUI:
     def refresh_xie_activity(self):
         """配置更新或跨日后原地刷新活动选择，保留仍开放项目的用户设置。"""
         global ACTIVE_XIE_SWITCHES
+        if hasattr(self, 'seasonal_craft_panel'):self.seasonal_craft_panel.refresh()
         from activity_availability import availability_snapshot, MANAGED_ACTIVITY_KEYS
         activity_states = availability_snapshot()
         state = xie_activity_state()
@@ -8286,6 +8289,7 @@ class DailyGUI:
         lines.append('FAIRY_DAILY_POSITIONS = ' + repr(fairy_positions))
         lines.append('FAIRY_DAILY_PREFERENCES = ' + repr(self.fairy_preferences.value()))
 
+        lines.append('ANCIENT_FORMULA_ID = ' + str(self.seasonal_craft_panel.recipe_id()))
         cfg_path = os.path.join(HERE, "gui_config.py")
 
 
@@ -9038,7 +9042,7 @@ class DailyGUI:
 
 
 
-        self._launch(worker_args, extra_env={'ZM5_FOREST_CRYSTAL_PASSWORD': forest_crystal_password, 'ZM5_ELITE_SELL_PASSWORD': elite_password, 'ZM5_CELEBRATION_PASSWORD': celebration_password, 'ZM5_FASHION_SHOP_PASSWORD': fashion_shop_password, 'ZM5_WHITE_DRAGON_PASSWORD': white_dragon_password,
+        self._launch(worker_args, extra_env={'ZM5_FORMULA_PASSWORD': self.seasonal_craft_panel.password.get(), 'ZM5_FOREST_CRYSTAL_PASSWORD': forest_crystal_password, 'ZM5_ELITE_SELL_PASSWORD': elite_password, 'ZM5_CELEBRATION_PASSWORD': celebration_password, 'ZM5_FASHION_SHOP_PASSWORD': fashion_shop_password, 'ZM5_WHITE_DRAGON_PASSWORD': white_dragon_password,
 
 
 
@@ -10017,10 +10021,8 @@ class DailyGUI:
 
 
 
-        args = [os.path.join(HERE, "pet_brawl.py"), "--matches", str(matches)]
-
-
-
+        args = [os.path.join(HERE, "pet_brawl.py"), "--matches", str(matches),
+                "--robot-fail", "--robot-fail-streak", "4", "--human-escape-load"]
         self._launch(args)
 
 
@@ -10114,7 +10116,7 @@ class DailyGUI:
         elif mode.startswith("混合"):
             extra.append("--model-fail")
         if self.var_pvp_robot_fail.get():
-            extra.extend(["--robot-fail-streak", str(self.var_pvp_robot_streak.get())])
+            extra.extend(["--robot-fail", "--robot-streak", "7"])
         self._launch([os.path.join(HERE, "pvp_idle.py"), "--matches", str(matches)] + extra)
 
 

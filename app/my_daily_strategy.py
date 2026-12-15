@@ -70,7 +70,10 @@ def describe(app,key,modules):
         return '；'.join(goods) if goods else '尚未勾选购买商品'
     if page=='斗神/乱斗':
         pvp='开始斗神挂机' in row['label']
-        return '北京时间%s｜匹配%s场'%('12:00–14:00、19:00–21:00' if pvp else '12:00–14:00、20:00–22:00',value(app,'var_pvp_matches' if pvp else 'var_pet_brawl_matches'))
+        text='北京时间%s｜匹配%s场'%('12:00–14:00、19:00–21:00' if pvp else '12:00–14:00、20:00–22:00',value(app,'var_pvp_matches' if pvp else 'var_pet_brawl_matches'))
+        if pvp and value(app,'var_pvp_robot_fail',False):
+            text+='｜全负：机器人/真人都判负'
+        return text
     if page=='BOSS挑战':
         if key=='RUN_MODULE_WORLD_ROOM':return '沿用包房窗口的账号分工、伤害和挂机设置'
         prefix='var_union' if '联盟' in row['label'] else 'var_world'

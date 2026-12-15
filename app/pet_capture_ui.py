@@ -151,9 +151,6 @@ def attach_training(parent, frame, field, button, positive, app):
     browse=ttk.Button(leveling,text='选择第一步清单文件',command=choose_manifest);browse.pack(anchor='w',pady=3);app.feature_buttons.append(browse)
     map_id=field(leveling,'升级副本地图（0＝自动最新主线，可填78等）','0')
     mode=field(leveling,'出战方式','自动（单人1P／双人双宠）',['自动（单人1P／双人双宠）','仅1P','1P和2P'])
-    bonus=tk.BooleanVar(value=True)
-    ttk.Checkbutton(leveling,text='升级前领取免费寿星／在线经验增益（寿星到期仅使用剩余免费次数补领）',variable=bonus).pack(anchor='w',pady=4)
-    if hasattr(app,'ui_settings_fields'):app.ui_settings_fields['潜能培养/免费经验增益']=(bonus,None)
     method=field(leveling,'培养方式','早停（推荐，45级封顶）',['早停（推荐，45级封顶）','旧两段75→101（效率低，仅兼容）'])
     def level_args(apply=False):
         argv=['--mode',{'自动（单人1P／双人双宠）':'auto','仅1P':'p1','1P和2P':'both'}[mode.get()]]
@@ -161,7 +158,6 @@ def attach_training(parent, frame, field, button, positive, app):
         raw=map_id.get().strip() or '0'
         if not raw.isdigit():raise ValueError('升级副本地图须填非负整数，0表示自动最新')
         if int(raw):argv+=['--map',raw]
-        if not bonus.get():argv+=['--no-exp-buffs']
         if method.get().startswith('早停'):argv+=['--early-stop','--target-passive','3','--max-level','45']
         return argv+(['--apply'] if apply else [])
     ttk.Label(leveling,text='双人档两只宠物分别获得完整经验。按当前实际经验计算局数；经验加成不同，所需局数也会不同。完成后恢复原出战宠物，不放生、不遗忘潜能。',wraplength=650).pack(anchor='w',pady=4)

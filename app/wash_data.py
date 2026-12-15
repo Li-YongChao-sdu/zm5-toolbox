@@ -380,22 +380,34 @@ def list_runes(info):
 
 
 def list_feathers(info):
-    """只扫描背包里未穿戴翅膀的镶嵌羽毛。"""
+    """扫描背包翅膀和身上已装备翅膀的孔位羽毛。
+
+    实测：p1/p2.equipments.wing 的孔位在 inlay 字段里（背包翅膀可能没有羽毛），
+    之前只扫 bag.wing，导致穿在身上的翅膀羽毛在洗练界面找不到。
+    """
     sources = []
-    wings = ((info or {}).get("bag") or {}).get("wing") \
-        or ((info or {}).get("bag") or {}).get("wings") or {}
-    nodes = wings.values() if isinstance(wings, dict) else wings if isinstance(wings, list) else []
-    for index, wing in enumerate(nodes):
+
+    def add_wing(wing, owner, index=0):
         if not isinstance(wing, dict):
-            continue
+            return
         inlay = wing.get("inlayInfo") or wing.get("inlay") or []
         if not isinstance(inlay, (dict, list)):
-            continue
+            return
         wing_name = str(wing.get("name") or wing.get("id") or ("#%s" % index))
         rows = inlay.items() if isinstance(inlay, dict) else enumerate(inlay)
         for pos, node in rows:
             if isinstance(node, dict):
-                sources.append((node, "背包·%s·孔位%s" % (wing_name, pos)))
+                sources.append((node, "%s·%s·孔位%s" % (owner, wing_name, pos)))
+
+    wings = ((info or {}).get("bag") or {}).get("wing") \
+        or ((info or {}).get("bag") or {}).get("wings") or {}
+    nodes = wings.values() if isinstance(wings, dict) else wings if isinstance(wings, list) else []
+    for index, wing in enumerate(nodes):
+        add_wing(wing, "背包", index)
+    for player in ("p1", "p2"):
+        eq = ((info or {}).get(player) or {}).get("equipments") or {}
+        add_wing(eq.get("wing") or ((info or {}).get(player) or {}).get("wing"),
+                 player + "已装备")
     # 加载羽毛配表，取每个属性的洗练范围（"最小值;最大值"）
     feather_cfg = {}
     try:
@@ -460,11 +472,12 @@ def washed_count(entity_id, info=None, form=None):
 
 
 def list_formation_items(info, config_dir=DEFAULT_CONFIG_DIR):
-    """佩戴中的精魄 / 阵眼（在 info.formation 里，按位置码索引）。
+    """佩戴中的精魄 / 阵眼（在 info.formation 里，按位置码索引）+ 背包里的可洗项。
 
     位置码 3-4 位：RCCS = 阵容(1-4) + 列(0) + 槽位(S)
       槽位 1-4 = 血/智/力/骨魄（精魄），5 = 阵眼·阴，6 = 阵眼·阳
     返回 {"jingpo": [...], "zhenyan": [...]}，只含 isWash != 0 的可洗项。
+    背包来源是 bag.formationFlag：之前只扫佩戴项，背包里可洗的精魄/阵眼找不到。
     """
     form = (info or {}).get("formation") or {}
     try:
@@ -483,13 +496,23 @@ def list_formation_items(info, config_dir=DEFAULT_CONFIG_DIR):
             weights = (json.load(stream) or {}).get("1") or {}
     except Exception:
         weights = {}
-    for pos, node in form.items():
+    bag_form = ((info or {}).get("bag") or {}).get("formationFlag") or {}
+    sources = [(pos, node) for pos, node in form.items()]
+    if isinstance(bag_form, dict):
+        sources += [("背包", node) for node in bag_form.values()]
+    seen = set()
+    for pos, node in sources:
         if not isinstance(node, dict):
+            continue
+        eid = node.get("entityId")
+        if eid and eid in seen:
             continue
         cfg = ff.get(str(node.get("id"))) or {}
         is_wash = cfg.get("isWash")
         if is_wash not in (1, 2):
             continue
+        if eid:
+            seen.add(eid)
         mat = None
         item_wash = cfg.get("itemWash")
         if isinstance(item_wash, str) and item_wash.startswith("item,"):
@@ -516,6 +539,7 @@ def list_formation_items(info, config_dir=DEFAULT_CONFIG_DIR):
             power = math.floor(sum(float(node.get(k) or 0) * float(weights.get(k) or 0) for k in power_keys) + 0.5)
         row = {
             "pos": pos,
+            "location": "背包" if pos == "背包" else "佩戴位%s" % pos,
             "entityId": node.get("entityId"),
             "id": node.get("id"),
             "name": node.get("name", ""),

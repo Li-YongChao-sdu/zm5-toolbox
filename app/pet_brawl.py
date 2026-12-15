@@ -6,7 +6,7 @@ import queue
 import time
 from pathlib import Path
 
-from teacher_trial import connect
+from teacher_trial import connect, enter
 
 R_INFO = "scene.petPvpHandler.getPetPVPInfo"
 R_MATCH = "scene.petPvpHandler.matchStart"
@@ -32,11 +32,103 @@ def _checked(result, name):
     return result
 
 
+def _robot_fail(flow, copy_id, before_coin, slot, wait_seconds=9):
+    """机器人局：不跑本地战斗，按小局直接提交失败结算。
+
+    抓包实测（2026-12-15）：enterPveWait -> setPetPvpWaitPet -> startPveBattle
+    -> endPveBattle{btlResult:4, roomId:null, hps:[0,1]}，共 3 小局，
+    最后一局回包带最终 winType。
+    """
+    _checked(flow.request("scene.petPvpHandler.enterPveWait", {"copyId": copy_id}),
+             "进入机器人战斗")
+    for number, index in enumerate((2, 0, 1), 1):
+        try:
+            flow.request("scene.petPvpHandler.setPetPvpWaitPet",
+                         {"index": index, "roomId": None})
+        except Exception as exc:
+            print("[灵宠乱斗] 第%d小局设置出战宠物失败：%s" % (number, exc), flush=True)
+        _checked(flow.request("scene.petPvpHandler.startPveBattle", {}),
+                 "开始第%d小局" % number)
+        if wait_seconds > 0:
+            time.sleep(wait_seconds)
+        reply = _checked(flow.request("scene.petPvpHandler.endPveBattle",
+                                      {"btlResult": 4, "roomId": None, "hps": [0, 1]}),
+                         "提交第%d小局失败" % number)
+        print("[灵宠乱斗] 第%d小局已提交失败：finish=%s winType=%s addPetBtlM=%s"
+              % (number, reply.get("finish"), reply.get("winType"), reply.get("addPetBtlM")), flush=True)
+    for _ in range(5):
+        latest = enter(flow, slot)
+        coin = int(latest.get("petBtlM") or 0)
+        if coin > before_coin:
+            print("[灵宠乱斗] 乱斗币 %d → %d（+%d），本场奖励已到账"
+                  % (before_coin, coin, coin - before_coin), flush=True)
+            return True
+        time.sleep(2)
+    print("[灵宠乱斗] 已提交失败，但乱斗币未到账", flush=True)
+    return False
+
+
+def _daily_coin(info):
+    return int((info.get("everyDaySetting") or {}).get("addPetPvpM") or 0)
+
+
+def _daily_limit():
+    """每日乱斗币上限，配置在 PetBattleHelper.petBattleMoneyDayNum。"""
+    from game_version import config_table_path
+    try:
+        data = json.loads(config_table_path("PetBattleHelper").read_text(encoding="utf-8-sig"))
+        return int((data.get("1") or {}).get("petBattleMoneyDayNum") or 20)
+    except Exception:
+        return 20
+
+
+def _print_grade(flow):
+    """打印灵宠乱斗段位、人机连败阈值和按 log 推算的连败。"""
+    from game_version import config_table_path
+    grades = json.loads(config_table_path("PvpGrade").read_text(encoding="utf-8-sig"))
+    reply = _checked(flow.request(R_INFO, {}), "读取乱斗战绩")
+    pet = ((reply.get("petPvp") or {}).get("2") or {})
+    level = int(pet.get("level") or 1)
+    grade = grades.get(str(level)) or {}
+    streak = 0
+    for line in pet.get("log") or []:
+        parts = str(line).split()
+        if len(parts) > 1 and str(parts[1]) == "0":
+            streak += 1
+        else:
+            break
+    print("[灵宠乱斗] 段位 %s(id=%s) 积分=%s 人机阈值=%s 当前连败(按log推算)=%s"
+          % (grade.get("name", "未知"), level, pet.get("score"),
+             grade.get("failNumMacthAI"), streak), flush=True)
+
+
 def _one_match(flow, events, match_seconds, battle_seconds, exit_seconds=20, controller=None,
-               keepalive=True):
+               keepalive=True, robot_fail=False, robot_only=False, robot_wait=9,
+               slot=0, coin_before=0, state=None, human_escape=False, human_escape_load=False):
     before = _checked(flow.request(R_INFO, {}), "读取乱斗状态")
-    before_total = int(((before.get("petPvp") or {}).get("1") or {}).get("total") or 0)
-    _checked(flow.request(R_MATCH, {}), "发起匹配")
+    before_total = int(((before.get("petPvp") or {}).get("2") or {}).get("total") or 0)
+    reply = _checked(flow.request(R_MATCH, {}), "发起匹配")
+    if reply.get("pvpRobot"):
+        if robot_fail:
+            done = (state or {}).get("robot", 0) + 1
+            print("[灵宠乱斗] 匹配到机器人（连续第 %d 场），按策略直接提交 3 小局失败" % done, flush=True)
+            ok = _robot_fail(flow, reply.get("copyId"), coin_before, slot, robot_wait)
+            if state is not None and ok:
+                state["robot"] = done
+            return ok
+    else:
+        if state is not None:
+            state["robot"] = 0
+        if human_escape:
+            print("[灵宠乱斗] 匹配到真人，按 --human-escape 直接断开连接逃跑（会被计入逃跑）", flush=True)
+            return "human_escape"
+        if robot_only:
+            try:
+                flow.request(R_CANCEL, {})
+            except Exception:
+                pass
+            print("[灵宠乱斗] 匹配到真人，按 --robot-only 取消并停止", flush=True)
+            return False
     print("[灵宠乱斗] 已发起匹配，等待对手", flush=True)
     room_id = None
     matched = False
@@ -101,6 +193,9 @@ def _one_match(flow, events, match_seconds, battle_seconds, exit_seconds=20, con
                 print("[灵宠乱斗] 已准备入房，开始保持加载与心跳", flush=True)
             elif route == "onPetPvpBtlChangeState":
                 if matched:
+                    if human_escape_load:
+                        print("[灵宠乱斗] 已进入战斗，按 --human-escape-load 断开连接逃跑", flush=True)
+                        return "human_escape"
                     print("[灵宠乱斗] 战斗阶段：回合%s，阶段%s，剩余%s秒；继续挂机" %
                           (data.get("session"), data.get("btlStage"), data.get("time")), flush=True)
             elif route == "onPetPVPFinish":
@@ -112,7 +207,7 @@ def _one_match(flow, events, match_seconds, battle_seconds, exit_seconds=20, con
                 total_ok = False
                 for _ in range(5):
                     latest = _checked(flow.request(R_INFO, {}), "核对乱斗战绩")
-                    total = int(((latest.get("petPvp") or {}).get("1") or {}).get("total") or 0)
+                    total = int(((latest.get("petPvp") or {}).get("2") or {}).get("total") or 0)
                     if total > before_total:
                         print("[灵宠乱斗] 战绩场次 %d → %d，本场已计入" % (before_total, total), flush=True)
                         total_ok = True
@@ -147,6 +242,15 @@ def main():
     parser.add_argument("--battle-seconds", type=int, default=600)
     parser.add_argument("--exit-seconds", type=int, default=20, help="结算后保持心跳、等待房间关闭的秒数")
     parser.add_argument("--interactive", action="store_true", help="打开准备阶段手动选宠、上符窗口")
+    parser.add_argument("--robot-fail", action="store_true", help="机器人局直接提交 3 小局失败，不跑本地战斗")
+    parser.add_argument("--robot-fail-streak", type=int, default=0, help="机器人连续失败 N 场后停止；遇到真人正常挂机并重置连续计数")
+    parser.add_argument("--robot-only", action="store_true", help="只打机器人局，匹配到真人立即取消并停止")
+    parser.add_argument("--human-escape", action="store_true", help="遇到真人直接断开连接逃跑并重连，用于累积连败求遇机器人；会计入逃跑，慎用")
+    parser.add_argument("--human-escape-load", action="store_true", help="遇到真人先完成入房加载、进入战斗后再断开连接逃跑，可能被服务器判为逃跑")
+    parser.add_argument("--escape-limit", type=int, default=3, help="连续逃跑达到该次数后停止，默认3；0为不限制")
+    parser.add_argument("--robot-wait", type=int, default=9, help="机器人每小局提交前的等待秒数，默认9")
+    parser.add_argument("--account", default="", help="账号文件名或路径，默认 account.local.json")
+    parser.add_argument("--slot", type=int, default=-1, help="存档槽，默认取账号文件 record_index")
     args = parser.parse_args()
     if args.matches < 1:
         parser.error("匹配场数须为正整数")
@@ -154,14 +258,38 @@ def main():
         parser.error("匹配至少等待10秒，单场挂机时间须为60～1800秒")
     if not 5 <= args.exit_seconds <= 120:
         parser.error("结算等待须为5～120秒")
+    if not 0 <= args.robot_wait <= 60:
+        parser.error("机器人每小局等待须为0～60秒")
+    if not 0 <= args.robot_fail_streak <= 20:
+        parser.error("机器人连续失败场数须为0～20")
+    if not 0 <= args.escape_limit <= 10:
+        parser.error("逃跑上限须为0～10")
     flow = None
     try:
-        path = Path(__file__).resolve().parent / "account.local.json"
-        with path.open(encoding="utf-8") as stream:
+        root = Path(__file__).resolve().parent
+        if args.account:
+            account_path = Path(args.account)
+            if not account_path.is_file():
+                name = args.account if args.account.endswith(".json") else args.account + ".json"
+                account_path = root / "accounts" / name
+        else:
+            account_path = root / "account.local.json"
+        with account_path.open(encoding="utf-8") as stream:
             account = json.load(stream)
-        slot = int(account.get("record_index", 0))
-        flow, _ = connect(account, slot)
-        print("[灵宠乱斗] 使用存档槽 %d" % slot, flush=True)
+        slot = args.slot if args.slot >= 0 else int(account.get("record_index", 0))
+        flow, info = connect(account, slot)
+        coin_before = int(info.get("petBtlM") or 0)
+        daily_limit = _daily_limit()
+        daily_used = _daily_coin(info)
+        print("[灵宠乱斗] 使用存档槽 %d，乱斗币 %d，今日已获 %d/%d"
+              % (slot, coin_before, daily_used, daily_limit), flush=True)
+        if daily_used >= daily_limit:
+            print("[灵宠乱斗] 今日乱斗币已满 %d/%d，停止" % (daily_used, daily_limit), flush=True)
+            return 0
+        try:
+            _print_grade(flow)
+        except Exception as exc:
+            print("[灵宠乱斗] 段位信息读取失败：%s" % exc, flush=True)
         if args.interactive:
             from pet_brawl_control import run_window
             args.record_index = slot
@@ -170,15 +298,52 @@ def main():
         events = queue.Queue()
         for route in EVENTS:
             flow.on(route, lambda body, name=route: events.put((name, body)))
-        for number in range(1, args.matches + 1):
+        state = {"robot": 0}
+        robot_fail = args.robot_fail or args.robot_fail_streak > 0
+        played = 0
+        escapes = 0
+        while True:
             while not events.empty():
                 events.get_nowait()
-            print("[灵宠乱斗] 第 %d/%d 次" % (number, args.matches), flush=True)
-            if not _one_match(flow, events, args.match_seconds, args.battle_seconds, args.exit_seconds,
-                              keepalive=number == args.matches):
+            print("[灵宠乱斗] 已打 %d/%d 场，逃跑 %d 次" % (played, args.matches, escapes), flush=True)
+            result = _one_match(flow, events, args.match_seconds, args.battle_seconds, args.exit_seconds,
+                                keepalive=False, robot_fail=robot_fail,
+                              robot_only=args.robot_only, robot_wait=args.robot_wait,
+                              slot=slot, coin_before=coin_before, state=state,
+                              human_escape=args.human_escape, human_escape_load=args.human_escape_load)
+            if result == "human_escape":
+                escapes += 1
+                print("[灵宠乱斗] 已断开连接逃跑，2 秒后重连继续匹配（逃跑不占场数）", flush=True)
+                if args.escape_limit and escapes >= args.escape_limit:
+                    print("[灵宠乱斗] 已连续逃跑 %d 次，达到上限停止" % escapes, flush=True)
+                    break
+                try:
+                    flow.disconnect()
+                except Exception:
+                    pass
+                flow = None
+                time.sleep(2)
+                flow, info = connect(account, slot)
+                for route in EVENTS:
+                    flow.on(route, lambda body, name=route: events.put((name, body)))
+                coin_before = int(info.get("petBtlM") or 0)
+                continue
+            if not result:
                 break
-            if number < args.matches:
-                time.sleep(3)
+            played += 1
+            if args.robot_fail_streak and state["robot"] >= args.robot_fail_streak:
+                print("[灵宠乱斗] 已连续 %d 场机器人失败，按策略停止" % state["robot"], flush=True)
+                break
+            if played >= args.matches:
+                print("[灵宠乱斗] 已完成 %d 场，停止" % played, flush=True)
+                break
+            latest_info = enter(flow, slot)
+            coin_before = int(latest_info.get("petBtlM") or 0)
+            daily_used = _daily_coin(latest_info)
+            if daily_used >= daily_limit:
+                print("[灵宠乱斗] 今日乱斗币已满 %d/%d，停止" % (daily_used, daily_limit), flush=True)
+                break
+            time.sleep(3)
     except RuntimeError as exc:
         print("[灵宠乱斗] %s" % exc, flush=True)
         return 1

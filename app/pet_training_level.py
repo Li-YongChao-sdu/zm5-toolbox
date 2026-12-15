@@ -69,11 +69,11 @@ def recover_pending(path,account,info):
     atomic_json(path,data)
 
 class Leveling:
-    def __init__(self,flow,info,account,path,mode,table,prepare_bonus=True,seconds=8,early_stop=False,passive_target=3,max_level=45,push_wait=0.25,mid=None):
+    def __init__(self,flow,info,account,path,mode,table,seconds=8,early_stop=False,passive_target=3,max_level=45,push_wait=0.25,mid=None):
         if passive_target not in (2,3):raise ValueError('早停目标潜能须为2或3级')
         self.flow=flow;self.info=info;self.account=account;self.path=Path(path);self.folder=self.path.parent
         self.data=load_manifest(path,account);self.slots=indices(info,mode);self.table=table
-        self.prepare_bonus=prepare_bonus;self.seconds=seconds;self.known={};self.update_known()
+        self.seconds=seconds;self.known={};self.update_known()
         self.early_stop=early_stop;self.passive_target=passive_target;self.max_level=max_level;self.ceiling=self.ceiling_level();self.push_wait=push_wait
         self.current={i:self.equipped(i).get('entityId') for i in (0,1) if info.get('p'+str(i+1))}
         if not self.ceiling:raise ValueError('未读取到角色等级，无法确定早停上限')
@@ -200,9 +200,6 @@ class Leveling:
                     say('出战','%dP：%s，%s级→目标%d级，%s；ID=%s'%(i+1,p.get('name','天马'),p['level'],target,potentials(p),eid))
                 elif i not in active:self.equip(i,None)
             if not active:continue
-            if self.prepare_bonus:
-                from pet_training_bonus import ensure
-                ensure(self.flow,self.info,self.state,self.log)
             started=time.monotonic();self.state['pending']={'target':target,'pets':{str(i):v['id'] for i,v in active.items()}};self.save()
             prefix=('早停：目标%d级潜能，'%self.passive_target) if decide else ('目标%d级，'%target)
             self.feedback.set('%s已确认%d局；%s；%s正在等待本局经验／结算'%(prefix,sum(sum(s.values()) for s in self.state['rounds'].values()),'；'.join('%dP %s 估算%d级'%(i+1,v['id'],v['level']) for i,v in active.items()),last_gain))
@@ -293,7 +290,7 @@ class Leveling:
         self.state['restore']=receipts;self.save()
 
 def main():
-    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--manifest',type=Path);ap.add_argument('--mode',choices=['auto','p1','both'],default='auto');ap.add_argument('--no-exp-buffs',action='store_true');ap.add_argument('--early-stop',action='store_true');ap.add_argument('--target-passive',type=int,choices=[2,3],default=3);ap.add_argument('--max-level',type=int,default=45);ap.add_argument('--apply',action='store_true');ap.add_argument('--seconds',type=float,default=8);ap.add_argument('--map',type=int,default=0);args=ap.parse_args()
+    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--manifest',type=Path);ap.add_argument('--mode',choices=['auto','p1','both'],default='auto');ap.add_argument('--early-stop',action='store_true');ap.add_argument('--target-passive',type=int,choices=[2,3],default=3);ap.add_argument('--max-level',type=int,default=45);ap.add_argument('--apply',action='store_true');ap.add_argument('--seconds',type=float,default=8);ap.add_argument('--map',type=int,default=0);args=ap.parse_args()
     if not args.apply:
         print('预演：自动识别单/双人档，或仅1P；清单宠物先到75级，潜能≥2者再101级。根据每只实际获得的经验计算节点，不套用其他账号固定局数；仅目标节点核对。' if not args.early_stop else '预演：早停模式，直接训练到%d级潜能达标、潜能格满或到角色等级／%d级封顶即停，不先跑75级。'%(args.target_passive,args.max_level));return
     import feature_account as ta
@@ -304,7 +301,7 @@ def main():
         from pet_training_log import Feedback
         with Feedback('连接','正在登录当前账号和所选存档，等待服务器响应'):
             flow=ta.connect(ta.ACCT);info=ta.entry(flow,ta.ACCT)
-        job=Leveling(flow,info,ta.ACCT,path,args.mode,table('PetEXP'),prepare_bonus=not args.no_exp_buffs,seconds=args.seconds,early_stop=args.early_stop,passive_target=args.target_passive,max_level=args.max_level,mid=args.map or None);job.run()
+        job=Leveling(flow,info,ta.ACCT,path,args.mode,table('PetEXP'),seconds=args.seconds,early_stop=args.early_stop,passive_target=args.target_passive,max_level=args.max_level,mid=args.map or None);job.run()
     except Exception as exc:
         from pet_training_log import connection_notice
         connection_notice(exc,path)

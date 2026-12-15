@@ -18,8 +18,14 @@
 """
 
 import http.cookiejar
+import ssl
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
+
+# 4399 鉴权偶发 TLS 握手被对端重置；仅对这类瞬时网络错误重试，业务拒绝不重试。
+TRANSIENT_ERRORS = (ssl.SSLError, urllib.error.URLError, TimeoutError, ConnectionError)
 
 USER_AUTH_URL = "https://save.api.4399.com/?ac=user_auth"
 GAME_ID = "100051601"
@@ -56,10 +62,19 @@ def fetch_game_token(uid: str,
     # 直接把调用方 cookie 塞进请求头(跨域/简单起见, 不依赖 cookie jar 自动携带)
     req.add_header("Cookie", "; ".join(f"{k}={v}" for k, v in cookies.items()))
 
-    with opener.open(req, timeout=timeout) as resp:
-        token = resp.read().decode("utf-8", "replace").strip()
-
+    token = None
+    for attempt in range(3):
+        try:
+            with opener.open(req, timeout=timeout) as resp:
+                token = resp.read().decode("utf-8", "replace").strip()
+            break
+        except TRANSIENT_ERRORS as exc:
+            if attempt == 2:
+                raise
+            print("4399 换取 token 遇到瞬时网络错误(%s)，%.1f 秒后重试(%d/3)"
+                  % (exc, 0.8 * (attempt + 1), attempt + 1), flush=True)
+            time.sleep(0.8 * (attempt + 1))
     # 对应 AS connectServer() 的合法性检查: 必须含 "|" 且长度 >=6
-    if "|" not in token or len(token) < 6:
+    if token is None or "|" not in token or len(token) < 6:
         raise RuntimeError("4399 user_auth 返回异常(可能 cookie 已失效): %r" % token)
     return token

@@ -18,6 +18,8 @@ RULES = {
     'RUN_MID_AUTUMN': {'names': ('中秋博饼',)},
     'RUN_CLOUD_LADDER': {'ref': ('CloudLadderHelp', 'activityId'), 'names': ('登云梯',)},
     'RUN_THANKSGIVING_LOGIN': {'ref': ('Common', 'landingRewardOther')},
+    'RUN_ANCIENT_FORMULA': {'ref': ('StoveHelper', 'activityId')},
+    'RUN_BEAST_INVASION': {'ref': ('ActivityCommon', 'xiongShouId')},
     'RUN_TURKEY_BOUNTY': {'ref': ('ActivityCommon', 'catchChickId')},
     'RUN_MAGIC_RABBIT': {'names': ('魔玉兔悬赏',)},
     'RUN_RELIC_TREASURE': {'ref': ('Common', 'relicTreasureActivityId'), 'names': ('遗迹寻宝',)},
@@ -37,7 +39,7 @@ ALIASES = {'RUN_MODULE_DCE2B544B5171119': 'RUN_REBIRTH_TRIAL',
            'RUN_MODULE_2A934499C1CD4B2E': 'RUN_REBIRTH_REWARD'}
 MANAGED_ACTIVITY_KEYS = frozenset(RULES) | frozenset(ALIASES)
 TABLES = ('Activity', 'Common', 'DragonTreasureHelper', 'CloudLadderHelp',
-          'ClimbHigh', 'Double11Common', 'ActivityCommon', 'HolidayWelfareHelper', 'TaskType')
+          'StoveHelper', 'ClimbHigh', 'Double11Common', 'ActivityCommon', 'HolidayWelfareHelper', 'TaskType')
 
 def _ids(value):
     return tuple(v for v in str(value).split(';') if v and v != '-1')

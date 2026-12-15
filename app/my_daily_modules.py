@@ -142,7 +142,7 @@ def discover(app):
 
 def check_non_ticket(app,row):
 
-    if row['page']=='刷去益灵花' and row['label'].endswith('购买所选非点券商品（1次）'):
+    if row['page']=='旧活动商店' and row['label'].endswith('购买所选非点券商品（1次）'):
 
         from old_shop import requires_ticket
 

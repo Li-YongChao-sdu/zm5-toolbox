@@ -135,8 +135,9 @@ def run(flow, slot, *, wait_seconds=25, max_rounds=160, report_dir=None, log=pri
                 sale.update(phase='returned', result=result)
                 save()
                 if not result['verified'] or any(user.get(k) != before['wallet'][k] for k in ('ticket', 'yuanbao')):
-                    if result.get('needs_password') and not password:
-                        log('[万能强化石] 未填写二级密码，%s×%d 保留在背包，继续翻牌' % (pid, n))
+                    if result.get('needs_password'):
+                        log('[万能强化石] 二级密码不可用（%s），%s×%d 保留在背包，继续翻牌' %
+                            ('未填写' if not password else '密码错误', pid, n))
                         continue
                     raise RuntimeError('奖励出售核对失败；需要二级密码时请填写后再执行')
             log('[万能强化石] 本场翻牌结束，今日%s→%s；万能强化石背包%s→%s' %

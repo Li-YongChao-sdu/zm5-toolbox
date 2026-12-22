@@ -182,6 +182,7 @@ ACTIVITIES = [
     {"name": "邪·八戒", "normal": 500123, "hard": 500124, "shared": [500123, 500124], "max": 1},
     {"name": "邪·沙僧", "normal": 500125, "hard": 500126, "shared": [500125, 500126], "max": 1},
     {"name": "邪·白龙", "normal": 500128, "hard": 500129, "shared": [500128, 500129], "max": 1},
+    {"name": "拯救圣诞节", "normal": 500101, "hard": 500130, "shared": [500101, 500130], "max": 2},
 ]
 ACTIVITY_PREFER = "hard"    # hard=免费次数优先噩梦; normal=普通
 # 各活动独立开关
@@ -198,6 +199,7 @@ RUN_ACT_XYANGJIAN = "RUN_ACT_XYANGJIAN" in ACTIVE_XIE_SWITCHES
 RUN_ACT_XBAJIE = "RUN_ACT_XBAJIE" in ACTIVE_XIE_SWITCHES
 RUN_ACT_XSHASENG = "RUN_ACT_XSHASENG" in ACTIVE_XIE_SWITCHES
 RUN_ACT_XBAILONG = "RUN_ACT_XBAILONG" in ACTIVE_XIE_SWITCHES
+RUN_ACT_CHRISTMAS = False  # 拯救圣诞节：普通/噩梦共享每日2次免费，默认优先噩梦
 RUN_NINE_TOWER = True
 RUN_XUANTA_EVENT = True  # 限时任务「玄塔有灵」：接取、免费通关一次、领奖
 RUN_SKY = False            # 天树王：按关卡设置选择，每日共享免费2次
@@ -2430,6 +2432,7 @@ def run_activity(flow, info):
         "邪·八戒": "RUN_ACT_XBAJIE",
         "邪·沙僧": "RUN_ACT_XSHASENG",
         "邪·白龙": "RUN_ACT_XBAILONG",
+        "拯救圣诞节": "RUN_ACT_CHRISTMAS",
     }
     print("[活动] " + xie_status_text())
     for act in ACTIVITIES:
@@ -3625,14 +3628,14 @@ def run_extension_daily(flow, module_name, action):
         print('[扩展日常] %s 执行失败：%s' % (module_name, exc))
 
 
-def _step(label, func, *args, **kwargs):
+def _step(name, func, *args, **kwargs):
     """单项失败只记录并继续，避免一个请求异常拖停后续所有日常。"""
     try:
         return func(*args, **kwargs)
     except (KeyboardInterrupt, SystemExit):
         raise
     except Exception as exc:
-        print("[%s] 执行失败：%s；已跳过本项，继续后续任务" % (label, exc), flush=True)
+        print("[%s] 执行失败：%s；已跳过本项，继续后续任务" % (name, exc), flush=True)
         return None
 
 

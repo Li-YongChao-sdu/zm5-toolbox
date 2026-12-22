@@ -716,6 +716,7 @@ TASKS = [
     ("上古丹方（本重火全炼→升炉→售丹）", "RUN_ANCIENT_FORMULA", False, False, "补齐本重火当前炉阶全部丹方→正常升一阶→出售旧炉阶全部成品；材料不足或冷却跳过，不花点券"),
     ("火鸡悬赏令", "RUN_TURKEY_BOUNTY", False, False, "按最新配置完成剩余次数；已通关普通主线优先高概率，仅领取火鸡掉落，不自动开烤盘"),
     ("魔玉兔", "RUN_MAGIC_RABBIT", False, False, "每日活动上限2次；只选可免费进入的已通关普通主线，只领取活动怪奖励；需背包空间"),
+    ("拯救圣诞节（圣诞魔人·噩梦）", "RUN_ACT_CHRISTMAS", False, False, "普通/噩梦共享每日2次免费；默认优先噩梦，打完剩余次数即停，不花点券"),
     ("万能强化石（每日4个）", "RUN_ELITE_STONE", False, False, "从精英碧玉径顺序免费翻牌；不拾取场景掉落，保留强化石，其余新增可售道具自动出售；今日4个即停"),
     ("魔法水晶球（每日11个）", "RUN_MAGIC_CRYSTAL", False, False, "实时检测今日数量；手动打最新主线上一关，按2/1个续领至11；今日已达10个则停止"),
 
@@ -959,7 +960,7 @@ TASK_PAGES = {
 
 
 
-        "RUN_ACT_XBAILONG",
+        "RUN_ACT_XBAILONG", "RUN_ACT_CHRISTMAS",
 
 
 

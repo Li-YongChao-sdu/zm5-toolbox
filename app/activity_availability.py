@@ -13,6 +13,7 @@ RULES = {
     'RUN_ACT_DRAGON': {'dungeons': (500107, 500108)},
     'RUN_ACT_GM': {'dungeons': (500120, 500127)},
     'RUN_ACT_FIGHT_GM': {'dungeons': (500112, 500113)},
+    'RUN_ACT_CHRISTMAS': {'dungeons': (500101, 500130)},
     'RUN_JIN_QIU': {'ref': ('Common', 'redPacketActivityId'), 'names': ('金秋送福',)},
     'RUN_DRAGON_TREASURE_TASKS': {'ref': ('DragonTreasureHelper', 'activityId'), 'names': ('龙宫寻宝',)},
     'RUN_MID_AUTUMN': {'names': ('中秋博饼',)},

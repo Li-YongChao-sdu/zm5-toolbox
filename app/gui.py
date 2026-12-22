@@ -1644,6 +1644,8 @@ class DailyGUI:
 
 
                 self.activity_xie_label.pack(anchor=tk.W, padx=6, pady=(2, 4))
+                ttk.Label(pages[title], foreground="#666", justify=tk.LEFT, wraplength=900,
+                          text="活动副本说明：普通/噩梦共享每日免费次数，默认优先噩梦；噩梦开局失败（如战力不足被服务器拒绝）会自动改打普通，下一轮仍先试噩梦；是否允许进入噩梦以服务端校验为准，工具箱不按本地战力预先切换。免费次数用完即停，不花点券。").pack(anchor=tk.W, padx=6, pady=(0, 4))
 
 
 

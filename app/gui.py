@@ -9136,12 +9136,19 @@ class DailyGUI:
             times = max(1, min(10, int(self.var_mh_times.get())))
         except (ValueError, tk.TclError):
             times = 1
+        stage = self.var_mh_stage.get().strip()
+        try:
+            mid = int(stage.split()[0]) if stage else 0
+        except (ValueError, IndexError):
+            mid = 0
+        if mid not in {m for m, _ in MANHUANG_MIDS}:
+            mid = 0
         try:
             with open(MANHUANG_TEAM_CONFIG, 'w', encoding='utf-8') as _stream:
                 json.dump({'accounts': [combo.get().strip() for combo in self.manhuang_team_combos],
                            'slots': [combo.get().strip() or '0' for combo in self.manhuang_slot_combos],
                            'claim': [bool(var.get()) for var in self.manhuang_claim_vars],
-                           'times': times},
+                           'times': times, 'mid': mid},
                           _stream, ensure_ascii=False, indent=2)
         except OSError:
             pass
@@ -9149,6 +9156,7 @@ class DailyGUI:
                       '--accounts', ','.join(names),
                       '--slots', ','.join(slots),
                       '--claim', ','.join(claims),
+                      '--mid', str(mid),
                       '--times', str(times)])
 
 
